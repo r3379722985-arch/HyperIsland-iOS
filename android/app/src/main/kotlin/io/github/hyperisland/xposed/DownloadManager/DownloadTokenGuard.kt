@@ -20,16 +20,17 @@ internal class DownloadTokenGuard(
     private val ttlMs: Long = DEFAULT_TTL_MS,
     private val graceMs: Long = GRACE_MS,
     private val random: SecureRandom = SecureRandom(),
+    initialNowMs: Long = System.currentTimeMillis(),
 ) {
     private var current: String = newToken()
-    private var issuedAtMs: Long = System.currentTimeMillis()
+    private var issuedAtMs: Long = initialNowMs
     private var previous: String? = null
     private var previousValidUntilMs: Long = 0L
 
-    /** 取当前令牌（写入 PendingIntent）；过期则轮换。 */
+    /** 取当前令牌（写入 PendingIntent）；过期或时钟回拨则轮换。 */
     @Synchronized
     fun token(nowMs: Long = System.currentTimeMillis()): String {
-        if (nowMs - issuedAtMs > ttlMs) {
+        if (nowMs < issuedAtMs || nowMs - issuedAtMs > ttlMs) {
             previous = current
             previousValidUntilMs = nowMs + graceMs
             current = newToken()
@@ -45,7 +46,9 @@ internal class DownloadTokenGuard(
     @Synchronized
     fun validate(candidate: String?, nowMs: Long = System.currentTimeMillis()): Boolean {
         if (candidate.isNullOrEmpty()) return false
-        if (nowMs - issuedAtMs <= ttlMs && constantTimeEquals(candidate, current)) return true
+        if (nowMs >= issuedAtMs && nowMs - issuedAtMs <= ttlMs && constantTimeEquals(candidate, current)) {
+            return true
+        }
         val prev = previous ?: return false
         return nowMs <= previousValidUntilMs && constantTimeEquals(candidate, prev)
     }

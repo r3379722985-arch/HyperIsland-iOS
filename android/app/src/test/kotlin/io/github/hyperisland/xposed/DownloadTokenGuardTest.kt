@@ -14,7 +14,7 @@ class DownloadTokenGuardTest {
     }
 
     @Test fun tokenIs256BitAndReusableWithinTtl() {
-        val guard = DownloadTokenGuard(ttlMs = 10_000, graceMs = 1_000)
+        val guard = DownloadTokenGuard(ttlMs = 10_000, graceMs = 1_000, initialNowMs = 0L)
         val token = guard.token(nowMs = 0)
         assertEquals(64, token.length) // 32 字节 hex = 256 bit
         // 按钮需多次点击：TTL 内可复用，不是一次性。
@@ -24,7 +24,7 @@ class DownloadTokenGuardTest {
     }
 
     @Test fun expiredTokenRejectedAndRotatedWithGrace() {
-        val guard = DownloadTokenGuard(ttlMs = 10_000, graceMs = 1_000)
+        val guard = DownloadTokenGuard(ttlMs = 10_000, graceMs = 1_000, initialNowMs = 0L)
         val old = guard.token(nowMs = 0)
         // 过期且未轮换：拒绝。
         assertFalse(guard.validate(old, nowMs = 10_001))
