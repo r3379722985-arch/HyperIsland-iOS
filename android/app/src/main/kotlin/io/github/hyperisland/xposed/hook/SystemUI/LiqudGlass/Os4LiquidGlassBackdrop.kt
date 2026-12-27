@@ -20,9 +20,11 @@ import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import io.github.hyperisland.utils.HyperOsVersionUtil
 import io.github.hyperisland.xposed.hook.SystemUI.BackGround.Blur.SystemUiReflection.findMethod
+import io.github.hyperisland.xposed.hook.SystemUI.SoftGlass.SoftGlassController
 import io.github.hyperisland.xposed.log
 import io.github.hyperisland.xposed.logWarn
 import java.lang.ref.WeakReference
+import java.util.Collections
 import java.util.WeakHashMap
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -283,6 +285,9 @@ internal class Os4LiquidGlassBackdrop private constructor(
         private var started = false
         private var closed = false
         private val closeIfIdle = Runnable { if (clients.isEmpty()) close() }
+        private val closeIfInvisible = Runnable { if (!isShown) close() }
+
+        fun isKeepingPassBlurAlive(): Boolean = started && !closed && isAttachedToWindow
 
         init {
             setBackgroundColor(Color.TRANSPARENT)
@@ -325,7 +330,14 @@ internal class Os4LiquidGlassBackdrop private constructor(
 
         override fun onVisibilityAggregated(isVisible: Boolean) {
             super.onVisibilityAggregated(isVisible)
-            if (!isVisible && started) close()
+            if (!isVisible && started && !closed) {
+                // Delay teardown across transient back-navigation / activity-transition visibility dips
+                // so PassSource stays warm and laid out, avoiding 1-2 frame fallback flashes.
+                mainHandler.removeCallbacks(closeIfInvisible)
+                mainHandler.postDelayed(closeIfInvisible, HANDOFF_TIMEOUT_MS)
+            } else if (isVisible) {
+                mainHandler.removeCallbacks(closeIfInvisible)
+            }
         }
 
         override fun onDetachedFromWindow() {
@@ -337,15 +349,19 @@ internal class Os4LiquidGlassBackdrop private constructor(
             if (closed) return
             closed = true
             mainHandler.removeCallbacks(closeIfIdle)
+            mainHandler.removeCallbacks(closeIfInvisible)
             clients.keys.toList().forEach { it.stop() }
             val root = parent as? FrameLayout
             if (root != null) {
-                sources[root]?.let { entries ->
-                    entries.removeAll { it.get() == null || it.get() === this }
-                    if (entries.isEmpty()) sources.remove(root)
+                synchronized(sources) {
+                    sources[root]?.let { entries ->
+                        entries.removeAll { it.get() == null || it.get() === this }
+                        if (entries.isEmpty()) sources.remove(root)
+                    }
                 }
                 runCatching { api.setBlurMode.invoke(this, 0) }
                 runCatching { api.setPassWindowBlur.invoke(this, false) }
+                SoftGlassController.releaseExternalPassBlur(root)
                 mainHandler.post { (parent as? FrameLayout)?.removeView(this) }
             }
             if (started) log { "$TAG Pass Window Blur source stopped source=$id" }
@@ -378,15 +394,23 @@ internal class Os4LiquidGlassBackdrop private constructor(
     companion object {
         private const val TAG = "HyperIsland[LiquidGlassBackdrop]"
         private const val MI_BLUR_SIGMA_FACTOR = 0.45f
-        private const val HANDOFF_TIMEOUT_MS = 200L
+        private const val HANDOFF_TIMEOUT_MS = PassWindowBlurKeepAlivePolicy.BACKDROP_HANDOFF_TIMEOUT_MS
         private const val MAX_SOURCES_PER_WINDOW = 4
         private const val MAX_WINDOWS = 8
         private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
-        private val sources = WeakHashMap<FrameLayout, MutableList<WeakReference<PassSource>>>()
+        private val sources = Collections.synchronizedMap(
+            WeakHashMap<FrameLayout, MutableList<WeakReference<PassSource>>>(),
+        )
         private val api by lazy {
             if (HyperOsVersionUtil.getMajorVersion() != 4) null else runCatching { Api() }
                 .onFailure { logWarn("$TAG Pass Window Blur unavailable: ${it.message}") }
                 .getOrNull()
+        }
+
+        fun hasActivePassBlur(view: View): Boolean {
+            val root = view.rootView as? FrameLayout ?: return false
+            val entries = synchronized(sources) { sources[root]?.toList() } ?: return false
+            return entries.any { it.get()?.isKeepingPassBlurAlive() == true }
         }
 
         fun create(host: View, canDraw: () -> Boolean): Os4LiquidGlassBackdrop? {
@@ -403,7 +427,8 @@ internal class Os4LiquidGlassBackdrop private constructor(
             client: Os4LiquidGlassBackdrop,
         ): PassSource? {
             var idle: PassSource? = null
-            for (entry in sources[root].orEmpty()) {
+            val snapshot = synchronized(sources) { sources[root]?.toList().orEmpty() }
+            for (entry in snapshot) {
                 val candidate = entry.get() ?: continue
                 if (candidate.radius == radius) return candidate
                 if (candidate.clients.isEmpty()) idle = candidate
@@ -415,13 +440,16 @@ internal class Os4LiquidGlassBackdrop private constructor(
         }
 
         private fun createSource(root: FrameLayout, radius: Int, api: Api): PassSource {
-            val entries = sources.getOrPut(root) {
-                sources.entries.removeAll { (_, entries) -> entries.none { it.get() != null } }
-                check(sources.size < MAX_WINDOWS) { "too many active liquid glass windows" }
-                ArrayList()
+            val entries = synchronized(sources) {
+                val list = sources.getOrPut(root) {
+                    sources.entries.removeAll { (_, existing) -> existing.none { it.get() != null } }
+                    check(sources.size < MAX_WINDOWS) { "too many active liquid glass windows" }
+                    ArrayList()
+                }
+                list.removeAll { it.get() == null }
+                check(list.size < MAX_SOURCES_PER_WINDOW) { "too many active island backdrop sources" }
+                list
             }
-            entries.removeAll { it.get() == null }
-            check(entries.size < MAX_SOURCES_PER_WINDOW) { "too many active island backdrop sources" }
             val source = PassSource(root.context, api)
             try {
                 root.addView(source, 0, FrameLayout.LayoutParams(
@@ -429,7 +457,7 @@ internal class Os4LiquidGlassBackdrop private constructor(
                     FrameLayout.LayoutParams.MATCH_PARENT,
                 ))
                 source.start(radius)
-                entries.add(WeakReference(source))
+                synchronized(sources) { entries.add(WeakReference(source)) }
                 return source
             } catch (error: Throwable) {
                 source.close()
@@ -437,7 +465,7 @@ internal class Os4LiquidGlassBackdrop private constructor(
             }
         }
 
-        private val BACKDROP_SHADER = """
+        internal val BACKDROP_SHADER = """
             uniform shader uBackdrop;
             uniform float3x3 uToTexture;
             uniform float3x3 uToLocal;
@@ -476,12 +504,22 @@ internal class Os4LiquidGlassBackdrop private constructor(
                     if (uDispersion > 0.0) {
                         float weight = abs(p.x * p.y) / max(halfSize.x * halfSize.y, 1.0);
                         float2 shift = displacement * normal * uDispersion * (0.4 + 0.6 * weight);
-                        color.r = uBackdrop.eval(project(refracted + shift, uToTexture)).r;
-                        color.b = uBackdrop.eval(project(refracted - shift, uToTexture)).b;
+                        half4 rSample = uBackdrop.eval(project(refracted + shift, uToTexture));
+                        half4 bSample = uBackdrop.eval(project(refracted - shift, uToTexture));
+                        if (rSample.a > 0.001) {
+                            color.r = clamp(rSample.r / rSample.a, half(0.0), half(1.0)) * color.a;
+                        }
+                        if (bSample.a > 0.001) {
+                            color.b = clamp(bSample.b / bSample.a, half(0.0), half(1.0)) * color.a;
+                        }
                     }
                 }
-                color.rgb = mix(color.rgb, uBlendColor.rgb * color.a, uBlendColor.a);
-                return color;
+                if (color.a > 0.001) {
+                    half3 bg = clamp(color.rgb / color.a, half3(0.0), half3(1.0));
+                    half3 tinted = mix(bg, uBlendColor.rgb, uBlendColor.a);
+                    return half4(tinted, half(1.0));
+                }
+                return half4(uBlendColor.rgb * uBlendColor.a, uBlendColor.a);
             }
         """.trimIndent()
     }

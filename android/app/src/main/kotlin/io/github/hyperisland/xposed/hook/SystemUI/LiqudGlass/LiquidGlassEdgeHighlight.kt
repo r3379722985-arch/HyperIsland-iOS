@@ -100,13 +100,13 @@ internal class LiquidGlassEdgeHighlight(
         )
     }
 
-    private companion object {
+    internal companion object {
         const val SDR_HIGHLIGHT_SCALE = 0.56f
         const val SDR_SHADOW_SCALE = 0.34f
         const val SDR_DISPERSION_SCALE = 0.16f
         const val EDGE_AA_PADDING = 1f
 
-        val SDR_EDGE_SHADER = """
+        internal val SDR_EDGE_SHADER = """
             uniform float2 uOrigin;
             uniform float2 uSize;
             uniform float uCornerRadius;
@@ -139,9 +139,12 @@ internal class LiquidGlassEdgeHighlight(
                 float alpha = clamp(bright + opposite + lensBand, 0.0, 1.0);
                 float3 primary = float3(1.0 + max(dispersion, 0.0), 0.99,
                     0.96 + max(-dispersion, 0.0)) * (bright + lensBand * 0.45);
-                float3 secondary = float3(0.92, 0.96, 1.0) * opposite;
+                // Render the opposite rim as a true translucent dark-slate shadow so light
+                // backgrounds gain 3D glass contrast instead of double-white glow.
+                float3 secondary = float3(0.04, 0.06, 0.10) * opposite;
+                float3 rgb = clamp(primary + secondary, 0.0, alpha);
                 return half4(
-                    half3((primary + secondary) * coverage),
+                    half3(rgb * coverage),
                     half(alpha * coverage)
                 );
             }

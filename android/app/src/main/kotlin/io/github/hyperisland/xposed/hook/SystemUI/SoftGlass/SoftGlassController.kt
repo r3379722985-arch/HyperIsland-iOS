@@ -4,6 +4,8 @@ import io.github.hyperisland.xposed.hook.SystemUI.BackGround.Blur.SystemUiReflec
 import io.github.hyperisland.xposed.diagnostics.profiledHook
 import io.github.hyperisland.xposed.hook.SystemUI.BackGround.Blur.lifecycle.IslandStateResolver
 import io.github.hyperisland.xposed.hook.SystemUI.BackGround.Blur.model.IslandType
+import io.github.hyperisland.xposed.hook.SystemUI.LiqudGlass.Os4LiquidGlassBackdrop
+import io.github.hyperisland.xposed.hook.SystemUI.LiqudGlass.PassWindowBlurKeepAlivePolicy
 import io.github.hyperisland.xposed.hook.SystemUI.corner.CornerOutlineOverrides
 import io.github.hyperisland.xposed.hook.SystemUI.corner.IslandOfficialMaterialCornerHook
 import io.github.hyperisland.xposed.ConfigManager
@@ -277,13 +279,16 @@ internal object SoftGlassController {
                 val root = chain.thisObject as? View ?: return@intercept chain.proceed()
                 if (samplerWrite.get() == method) return@intercept chain.proceed()
                 val requested = chain.args.getOrNull(0) as? Boolean ?: false
-                val keepForSoft = !requested && hasRenderingView(root)
+                val keepForSoft = PassWindowBlurKeepAlivePolicy.shouldKeepPassBlur(
+                    requested = requested,
+                    hasSoftGlassRendering = hasRenderingView(root),
+                    hasLiquidBackdropActive = Os4LiquidGlassBackdrop.hasActivePassBlur(root),
+                )
                 if (requested && root in retainedPassBlurRoots && root !in systemPassBlurRoots) {
-                    // We replaced a previous native close with true to keep compact SOFT alive.
-                    // Return that lease BEFORE the native enable: otherwise Xiaomi's cached
-                    // lastPassWindowBlurEnabled=true swallows its normal sampler-open edge.
-                    // samplerWrite bypasses our keep-alive interceptor; the original enable
-                    // below still runs, even if returning our old lease fails.
+                    // We replaced a previous native close with true to keep compact SOFT or
+                    // OS4 LiquidGlass backdrop alive. Return that lease BEFORE the native enable:
+                    // otherwise Xiaomi's cached lastPassWindowBlurEnabled=true swallows its normal
+                    // sampler-open edge.
                     val returned = writeSampler(
                         method, root, passBlurArgs(method, false, chain.args.getOrNull(1) as? String),
                     )
@@ -291,8 +296,8 @@ internal object SoftGlassController {
                     recordSamplingState("pass-ownership-return:$returned", root)
                 }
                 val result = if (keepForSoft) {
-                    // finalizeAnimFinished() closes the sampler as soon as the open/close
-                    // animation settles. Rewrite the request instead of patching afterwards:
+                    // finalizeAnimFinished() closes the sampler as soon as the open/close or back
+                    // transition animation settles. Rewrite the request instead of patching afterwards:
                     // the original body then keeps its cache, FPS and native flag consistent.
                     chain.proceed(passBlurArgs(method, true, chain.args.getOrNull(1) as? String))
                 } else {
@@ -555,12 +560,16 @@ internal object SoftGlassController {
         if (root != null && !hasRenderingView(root)) {
             restoreWindowRadius(root)
             if (releaseSampling) {
-                closeRetainedPassBlur(root)
+                if (!Os4LiquidGlassBackdrop.hasActivePassBlur(root)) {
+                    closeRetainedPassBlur(root)
+                }
                 closeRetainedWindowBlur(root)
             } else {
                 // A DEFAULT/Gaussian/Liquid destination now owns the same SystemUI window.
                 // Relinquish bookkeeping without sending false over its freshly opened sampler.
-                retainedPassBlurRoots.remove(root)
+                if (!Os4LiquidGlassBackdrop.hasActivePassBlur(root)) {
+                    retainedPassBlurRoots.remove(root)
+                }
                 retainedWindowBlurRoots.remove(root)
             }
         }
@@ -578,8 +587,26 @@ internal object SoftGlassController {
         restoreOutline(view, stock)
         if (root != null && !hasRenderingView(root)) {
             restoreWindowRadius(root)
-            closeRetainedPassBlur(root)
+            if (!Os4LiquidGlassBackdrop.hasActivePassBlur(root)) {
+                closeRetainedPassBlur(root)
+            }
             closeRetainedWindowBlur(root)
+        }
+    }
+
+    fun releaseExternalPassBlur(rootView: View) {
+        val candidates = synchronized(retainedPassBlurRoots) {
+            retainedPassBlurRoots.filter { it === rootView || it.rootView === rootView }
+        }
+        candidates.forEach { windowView ->
+            val shouldRelease = PassWindowBlurKeepAlivePolicy.shouldReleaseRetainedPassBlur(
+                hasSoftGlassRendering = hasRenderingView(windowView),
+                hasLiquidBackdropActive = Os4LiquidGlassBackdrop.hasActivePassBlur(windowView),
+                isSystemOwned = windowView in systemPassBlurRoots,
+            )
+            if (shouldRelease) {
+                closeRetainedPassBlur(windowView)
+            }
         }
     }
 

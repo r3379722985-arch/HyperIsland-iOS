@@ -174,7 +174,7 @@ internal object BuiltInIosPresets {
         ),
         "keep_island" to jsonOf(
             KEEP_ISLAND_MASTER_KEY to true,
-            "pref_keep_island_duo_mode" to true,
+            "pref_keep_island_duo_mode" to false,
             "pref_keep_island_auto_hide" to true,
             "pref_keep_island_hide_landscape" to true,
             "pref_keep_island_charging_follow_default" to true,

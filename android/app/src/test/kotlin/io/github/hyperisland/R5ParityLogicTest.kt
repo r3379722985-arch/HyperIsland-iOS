@@ -6,6 +6,9 @@ import io.github.hyperisland.data.RemotePrefsRouting
 import io.github.hyperisland.utils.DuoBatteryRingCache
 import io.github.hyperisland.utils.DuoIslandBatteryPolicy
 import io.github.hyperisland.xposed.hook.SystemUI.BackGround.NoContentCleanupPolicy
+import io.github.hyperisland.xposed.hook.SystemUI.LiqudGlass.LiquidGlassEdgeHighlight
+import io.github.hyperisland.xposed.hook.SystemUI.LiqudGlass.Os4LiquidGlassBackdrop
+import io.github.hyperisland.xposed.hook.SystemUI.LiqudGlass.PassWindowBlurKeepAlivePolicy
 import io.github.hyperisland.xposed.hook.SystemUI.extensions.HotspotClientCountTracker
 import io.github.hyperisland.xposed.hook.SystemUI.extensions.HotspotPollingPolicy
 import io.github.hyperisland.xposed.hook.SystemUI.extensions.HotspotTrafficParser
@@ -365,5 +368,82 @@ class R5ParityLogicTest {
                 regionDark = false,
             ),
         )
+    }
+
+    @Test
+    fun passWindowBlurKeepAliveCoversBothSoftGlassAndOs4LiquidGlassBackdrop() {
+        assertTrue(PassWindowBlurKeepAlivePolicy.BACKDROP_HANDOFF_TIMEOUT_MS >= 1000L)
+
+        // SystemUI close requests (requested = false) must be kept alive when either renderer is active.
+        assertTrue(
+            PassWindowBlurKeepAlivePolicy.shouldKeepPassBlur(
+                requested = false,
+                hasSoftGlassRendering = true,
+                hasLiquidBackdropActive = false,
+            ),
+        )
+        assertTrue(
+            PassWindowBlurKeepAlivePolicy.shouldKeepPassBlur(
+                requested = false,
+                hasSoftGlassRendering = false,
+                hasLiquidBackdropActive = true,
+            ),
+        )
+        assertFalse(
+            PassWindowBlurKeepAlivePolicy.shouldKeepPassBlur(
+                requested = false,
+                hasSoftGlassRendering = false,
+                hasLiquidBackdropActive = false,
+            ),
+        )
+        // Native enable requests (requested = true) are never rewritten as keep-alive overrides.
+        assertFalse(
+            PassWindowBlurKeepAlivePolicy.shouldKeepPassBlur(
+                requested = true,
+                hasSoftGlassRendering = true,
+                hasLiquidBackdropActive = true,
+            ),
+        )
+
+        // External release must wait until neither renderer is active and SystemUI does not own the sampler.
+        assertTrue(
+            PassWindowBlurKeepAlivePolicy.shouldReleaseRetainedPassBlur(
+                hasSoftGlassRendering = false,
+                hasLiquidBackdropActive = false,
+                isSystemOwned = false,
+            ),
+        )
+        assertFalse(
+            PassWindowBlurKeepAlivePolicy.shouldReleaseRetainedPassBlur(
+                hasSoftGlassRendering = true,
+                hasLiquidBackdropActive = false,
+                isSystemOwned = false,
+            ),
+        )
+        assertFalse(
+            PassWindowBlurKeepAlivePolicy.shouldReleaseRetainedPassBlur(
+                hasSoftGlassRendering = false,
+                hasLiquidBackdropActive = true,
+                isSystemOwned = false,
+            ),
+        )
+        assertFalse(
+            PassWindowBlurKeepAlivePolicy.shouldReleaseRetainedPassBlur(
+                hasSoftGlassRendering = false,
+                hasLiquidBackdropActive = false,
+                isSystemOwned = true,
+            ),
+        )
+    }
+
+    @Test
+    fun liquidGlassShadersUnpremultiplyBackdropAlphaAndRenderDarkOppositeShadow() {
+        val backdrop = Os4LiquidGlassBackdrop.BACKDROP_SHADER
+        assertTrue(backdrop.contains("color.rgb / color.a"))
+        assertTrue(backdrop.contains("return half4(tinted, half(1.0));"))
+
+        val edge = LiquidGlassEdgeHighlight.SDR_EDGE_SHADER
+        assertFalse(edge.contains("float3(0.92, 0.96, 1.0)"))
+        assertTrue(edge.contains("float3(0.04, 0.06, 0.10)"))
     }
 }
