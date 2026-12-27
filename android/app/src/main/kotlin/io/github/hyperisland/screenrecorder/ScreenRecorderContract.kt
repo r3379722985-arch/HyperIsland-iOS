@@ -21,7 +21,7 @@ object ScreenRecorderContract {
     const val PREF_SOUND = "miui.screenrecorder.sound"
 
     // ── 跨应用 API ───────────────────────────────────────────────────────────
-    /** 第三方应用调用控制服务需申请的权限（normal 级，安装即授予）。 */
+    /** 跨应用调用控制服务需持有的权限（signature 级，只有同签名应用能拿到）。 */
     const val API_PERMISSION = "io.github.hyperisland.permission.CONTROL_SCREEN_RECORDER"
 
     /** 第三方应用绑定控制服务时使用的 action。 */

@@ -56,10 +56,20 @@ internal data class ConfigSection(
     val leafIds: List<String>
         get() = if (children.isEmpty()) listOf(id) else children.flatMap { it.leafIds }
 
-    /** 判断某个配置键是否属于本节点（含子节点）。 */
+    /**
+     * 判断某个配置键是否属于本节点（含子节点）。
+     *
+     * 安全收紧：键语法必须是 `pref_[a-z0-9_]+`（大小写/空格/别名变体不匹配，
+     * 不做归一化）；前缀家族的剩余段必须为空或以 `_` 开头，防
+     * `pref_bluetooth_islandEvil` 这类贴前缀别名混入分节。
+     */
     fun matches(key: String): Boolean =
         key !in ConfigStorageSchema.privateKeys &&
-            ((key !in excludedKeys && (key in exactKeys || keyPrefixes.any(key::startsWith))) ||
+            io.github.hyperisland.data.ConfigGuard.isValidKeySyntax(key) &&
+            ((key !in excludedKeys && (key in exactKeys || keyPrefixes.any { prefix ->
+                key.startsWith(prefix) &&
+                    (prefix.endsWith('_') || key.length == prefix.length || key[prefix.length] == '_')
+            })) ||
                 children.any { it.matches(key) })
 
     fun find(id: String): ConfigSection? {
@@ -99,7 +109,10 @@ internal fun parseAppConfigLeafId(id: String): Pair<AppConfigKind, String>? {
     val separator = rest.indexOf(':')
     if (separator <= 0 || separator == rest.lastIndex) return null
     val kind = AppConfigKind.entries.firstOrNull { it.id == rest.substring(0, separator) } ?: return null
-    return kind to rest.substring(separator + 1)
+    val packageName = rest.substring(separator + 1)
+    // 包名段必须合法，防云端/剪贴板预设用 ../、空格等构造任意 pref_app_config_ 键。
+    if (!io.github.hyperisland.data.ConfigGuard.isValidPackageName(packageName)) return null
+    return kind to packageName
 }
 
 /** 顶层分组，界面上用 SmallTitle（“配置”）统一分割。 */

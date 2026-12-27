@@ -1,6 +1,8 @@
 package io.github.hyperisland.compose.data
 
+import io.github.hyperisland.data.ConfigGuard
 import io.github.hyperisland.data.ConfigStorageSchema
+import io.github.hyperisland.compose.service.BackupValueSanitizer
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.annotation.StringRes
@@ -146,11 +148,14 @@ internal const val HUB_STATUS_REJECTED = "rejected"
 internal object PresetStore {
     private const val PRESETS_PREFS = "HyperIslandPresets"
     private const val KEY_LOCAL = "local_presets"
+    private const val KEY_LOCAL_CORRUPT_BACKUP = "local_presets_corrupt_backup"
     private const val KEY_HUB_CACHE = "hub_cache"
     private const val KEY_DEVICE_ID = "device_id"
     private const val HUB_CACHE_MAX = 100
     private const val FLUTTER_PREFS = "FlutterSharedPreferences"
     private const val FLUTTER_PREFIX = "flutter."
+
+    // 私密/端点键的统一名单见 ConfigGuard.blockedKeys，预设永不写入/快照/转发。
     private val appLabels = LinkedHashMap<String, String>(512, 0.75f, true)
 
     /**
@@ -184,14 +189,23 @@ internal object PresetStore {
             List(array.length()) { index ->
                 ConfigPreset.fromJson(array.optJSONObject(index) ?: JSONObject())
             }.filter { it.id.isNotEmpty() }
-        }.getOrDefault(emptyList())
+        }.getOrElse {
+            // 解析失败先把原文备份一份再返回空表，避免随后 save/delete 把全部本地预设覆盖丢失。
+            runCatching {
+                val prefs = presetsPrefs(context)
+                if (prefs.getString(KEY_LOCAL_CORRUPT_BACKUP, null) == null) {
+                    prefs.edit().putString(KEY_LOCAL_CORRUPT_BACKUP, raw).apply()
+                }
+            }
+            emptyList()
+        }
     }
 
     @Synchronized
     fun saveLocal(context: Context, preset: ConfigPreset) {
         val updated = loadLocal(context).toMutableList()
         updated.removeAll { it.id == preset.id }
-        updated.add(0, preset.copy(local = true))
+        updated.add(0, stripBlockedKeys(preset).copy(local = true))
         persist(context, updated)
     }
 
@@ -301,7 +315,10 @@ internal object PresetStore {
             val section = findConfigSection(id) ?: return@forEach
             val values = JSONObject()
             entries.forEach { (key, value) ->
-                if (section.matches(key)) values.put(key, exportValue(value))
+                // 私密/端点键不进预设快照：预设会分享/上传云端，带端点等于泄露并可能被他人应用。
+                if (section.matches(key) && !ConfigGuard.isBlockedKey(key)) {
+                    values.put(key, exportValue(value))
+                }
             }
             result[id] = values
         }
@@ -318,42 +335,124 @@ internal object PresetStore {
     fun apply(context: Context, preset: ConfigPreset, selectedSectionIds: Set<String>) {
         if (selectedSectionIds.isEmpty()) return
         val prefs = flutterPrefs(context)
-        val editor = prefs.edit()
+        val entries = logicalEntries(prefs)
+        // 先全量校验、收集待写/待删，校验不通过的键跳过；最后单次 commit 原子落盘，
+        // commit 失败按快照回滚，不留半写状态。
+        val writes = LinkedHashMap<String, Any>()
+        val removals = LinkedHashSet<String>()
         val appRoots = appConfigRoots(prefs).toMutableMap()
         preset.sections.forEach { (id, values) ->
             if (id !in selectedSectionIds) return@forEach
-            // 应用级叶子：只替换该应用的对应子对象。
+            // 应用级叶子：只替换该应用的对应子对象，子对象递归校验（子键白名单+类型）。
             parseAppConfigLeafId(id)?.let { (kind, packageName) ->
                 val prefKey = APP_CONFIG_PREFIX + packageName
                 val partial = values.optJSONObject(prefKey) ?: return@forEach
+                val cleanedPartial = ConfigGuard.sanitizeAppConfigObject(
+                    jsonObjectToMap(partial), kind.subKeys.toSet(),
+                ) ?: return@forEach
                 val existing = appRoots.getOrPut(packageName) { JSONObject() }
-                // 先清理当前类型的全部子对象，再写回预设内容。
-                // 例如通知类型会同时清理 notification / channels，但不会影响 toast。
                 kind.subKeys.forEach { sub -> existing.remove(sub) }
-                kind.subKeys.forEach { sub -> partial.optJSONObject(sub)?.let { existing.put(sub, it) } }
-                if (existing.length() == 0) editor.remove(storageKey(prefKey))
-                else editor.putString(storageKey(prefKey), existing.toString())
+                cleanedPartial.forEach { (sub, subValue) ->
+                    existing.put(sub, mapToJsonObject(subValue))
+                }
+                if (existing.length() == 0) {
+                    removals += prefKey
+                } else {
+                    val merged = existing.toString()
+                    if (merged.length <= ConfigGuard.MAX_APP_CONFIG_CHARS) writes[prefKey] = merged
+                }
                 return@forEach
             }
 
             // 普通叶子：按分类范围整体替换。缺失的预设键保持删除状态，读取时使用默认值。
-            findConfigSection(id)?.let { section ->
-                (section.allExactKeys + logicalEntries(prefs).keys.filter(section::matches)).distinct()
-                    .forEach { key -> editor.remove(storageKey(key)) }
-            }
+            // 未知分节直接跳过；写入必须落在分节范围内，云端/剪贴板预设不能越界写任意键。
+            // 私密键与服务端点键永不接受预设写入，避免现有凭据被引到预设作者的服务器。
+            // 值经 ConfigGuard（类型/有限/限长/限幅）+ BackupValueSanitizer（已知键值域）双层校验。
+            val section = findConfigSection(id) ?: return@forEach
+            (section.allExactKeys + entries.keys.filter(section::matches)).distinct()
+                .filterNot { ConfigGuard.isBlockedKey(it) }
+                .forEach { removals += it }
             values.keys().forEach { key ->
-                when (val value = values.opt(key)) {
-                    is Boolean -> editor.putBoolean(storageKey(key), value)
-                    is Number -> if (ConfigStorageSchema.isDouble(key, value)) {
-                        editor.putString(storageKey(key), ConfigStorageSchema.encodeDouble(value))
-                    } else {
-                        editor.putLong(storageKey(key), value.toLong())
-                    }
-                    is String -> editor.putString(storageKey(key), value)
-                }
+                if (!section.matches(key) || ConfigGuard.isBlockedKey(key)) return@forEach
+                val guarded = ConfigGuard.sanitizeValue(key, values.opt(key)) ?: return@forEach
+                val sanitized = BackupValueSanitizer.sanitizePrimitive(key, guarded) ?: return@forEach
+                writes[key] = sanitized
+                removals -= key
             }
         }
-        editor.apply()
+        if (writes.isEmpty() && removals.isEmpty()) return
+        val affected = removals + writes.keys
+        val backup = affected.associateWith { entries[it] }
+        val editor = prefs.edit()
+        removals.forEach { editor.remove(storageKey(it)) }
+        writes.forEach { (key, value) ->
+            when (value) {
+                is Boolean -> editor.putBoolean(storageKey(key), value)
+                is Number -> if (ConfigStorageSchema.isDouble(key, value)) {
+                    editor.putString(storageKey(key), ConfigStorageSchema.encodeDouble(value))
+                } else {
+                    editor.putLong(storageKey(key), value.toLong())
+                }
+                is String -> editor.putString(storageKey(key), value)
+            }
+        }
+        if (!editor.commit()) {
+            // 回滚到应用前快照，避免内存/磁盘半写。
+            val rollback = prefs.edit()
+            backup.forEach { (key, old) ->
+                when (old) {
+                    null -> rollback.remove(storageKey(key))
+                    is Boolean -> rollback.putBoolean(storageKey(key), old)
+                    is Number -> rollback.putLong(storageKey(key), old.toLong())
+                    is String -> rollback.putString(storageKey(key), old)
+                    else -> rollback.remove(storageKey(key))
+                }
+            }
+            rollback.commit()
+            throw IllegalStateException("SharedPreferences commit failed")
+        }
+    }
+
+    /** JSONObject -> 纯 Map/List 结构，供 ConfigGuard 递归校验。 */
+    private fun jsonObjectToMap(json: JSONObject): Map<String, Any?> {
+        val out = LinkedHashMap<String, Any?>()
+        json.keys().forEach { key ->
+            out[key] = when (val value = json.opt(key)) {
+                is JSONObject -> jsonObjectToMap(value)
+                is JSONArray -> List(value.length()) { index ->
+                    when (val item = value.opt(index)) {
+                        is JSONObject -> jsonObjectToMap(item)
+                        JSONObject.NULL -> null
+                        else -> item
+                    }
+                }
+                JSONObject.NULL -> null
+                else -> value
+            }
+        }
+        return out
+    }
+
+    private fun mapToJsonObject(value: Any?): Any = when (value) {
+        is Map<*, *> -> JSONObject().also { json ->
+            value.forEach { (k, v) -> json.put(k.toString(), mapToJsonObject(v)) }
+        }
+        is List<*> -> JSONArray().also { array -> value.forEach { array.put(mapToJsonObject(it)) } }
+        null -> JSONObject.NULL
+        else -> value
+    }
+
+    /** 剥掉预设分节中的私密/端点键（存储、上传前自检，防剪贴板预设夹带后被转发）。 */
+    private fun stripBlockedKeys(preset: ConfigPreset): ConfigPreset {
+        var changed = false
+        val sections = preset.sections.mapValues { (_, values) ->
+            val copy = JSONObject(values.toString())
+            copy.keys().asSequence().toList()
+                .filter { ConfigGuard.isBlockedKey(it) }
+                .forEach { copy.remove(it); changed = true }
+            copy
+        }
+        return if (changed) preset.copy(sections = sections) else preset
     }
 
     /** 清空选中的分类；应用级叶子只移除对应类型，保留其他 APP 和同 APP 的其他类型。 */
@@ -513,7 +612,7 @@ internal object PresetStore {
     fun cacheHubPreset(context: Context, preset: ConfigPreset) {
         val entries = loadHubCache(context).toMutableList()
         entries.removeAll { it.preset.id == preset.id }
-        entries.add(0, HubCacheEntry(System.currentTimeMillis(), preset))
+        entries.add(0, HubCacheEntry(System.currentTimeMillis(), stripBlockedKeys(preset)))
         while (entries.size > HUB_CACHE_MAX) entries.removeAt(entries.size - 1)
         persistHubCache(context, entries)
     }

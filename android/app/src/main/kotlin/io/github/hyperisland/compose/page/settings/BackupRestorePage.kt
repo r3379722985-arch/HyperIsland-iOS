@@ -103,11 +103,10 @@ internal fun BackupRestorePage(onBack: () -> Unit) {
         scope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
-                    val json = context.contentResolver.openInputStream(uri)
-                        ?.bufferedReader(Charsets.UTF_8)
-                        ?.use { it.readText() }
-                        ?: error("Cannot open input stream")
-                    ConfigBackupService.importJson(context, json)
+                    // 流式导入：边读边计数，超 2MB 中止，不全量读入内存。
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        ConfigBackupService.importJson(context, input)
+                    } ?: error("Cannot open input stream")
                 }
             }
             busyAction = null

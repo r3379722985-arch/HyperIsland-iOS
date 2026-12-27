@@ -20,7 +20,6 @@ import android.os.SystemClock
 class ScreenRecorderControlService : Service() {
     private companion object {
         const val START_TIMEOUT_MILLIS = 20_000L
-        const val SECURITY_CENTER_PACKAGE = "com.miui.securitycenter"
     }
 
     private val clients = linkedMapOf<IBinder, Messenger>()
@@ -77,27 +76,31 @@ class ScreenRecorderControlService : Service() {
         return true
     }
 
-    private fun isAllowedUid(uid: Int): Boolean {
-        if (uid == applicationInfo.uid) return true
-        return packageManager.getPackagesForUid(uid).orEmpty().any {
-            it == ScreenRecorderContract.TARGET_PACKAGE
-        }
-    }
+    private fun packagesForUid(uid: Int): List<String> =
+        if (uid <= 0) emptyList()
+        else packageManager.getPackagesForUid(uid).orEmpty().toList()
+
+    private fun isAllowedUid(uid: Int): Boolean = ScreenRecorderAccess.isAllowedInternal(
+        uid = uid,
+        ownUid = applicationInfo.uid,
+        packages = packagesForUid(uid),
+    )
 
     /**
      * 跨应用调用鉴权：自身、录屏进程、安全中心始终放行；
-     * 其他应用需持有 [ScreenRecorderContract.API_PERMISSION]。
+     * 其他应用需持有 signature 级的 [ScreenRecorderContract.API_PERMISSION]。
+     * sendingUid 由系统在 Messenger 投递时填入，调用方无法伪造。
      */
-    private fun isAllowedApiUid(uid: Int): Boolean {
-        if (isAllowedUid(uid)) return true
-        val packages = packageManager.getPackagesForUid(uid).orEmpty()
-        if (packages.any { it == SECURITY_CENTER_PACKAGE }) return true
-        return checkPermission(
+    private fun isAllowedApiUid(uid: Int): Boolean = ScreenRecorderAccess.isAllowedApi(
+        uid = uid,
+        ownUid = applicationInfo.uid,
+        packages = packagesForUid(uid),
+        hasSignaturePermission = uid > 0 && checkPermission(
             ScreenRecorderContract.API_PERMISSION,
             -1,
             uid,
-        ) == PackageManager.PERMISSION_GRANTED
-    }
+        ) == PackageManager.PERMISSION_GRANTED,
+    )
 
     // ── 跨应用 API ───────────────────────────────────────────────────────────
 

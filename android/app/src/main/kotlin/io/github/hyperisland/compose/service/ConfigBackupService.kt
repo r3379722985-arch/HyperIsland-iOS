@@ -1,6 +1,9 @@
 package io.github.hyperisland.compose.service
 
+import io.github.hyperisland.data.ConfigGuard
 import io.github.hyperisland.data.ConfigStorageSchema
+import io.github.hyperisland.compose.data.ConfigSectionGroups
+import java.io.InputStream
 import android.content.Context
 import android.content.SharedPreferences
 import io.github.hyperisland.compose.theme.MAX_UI_GLASS_BLUR_RADIUS
@@ -42,14 +45,23 @@ internal object ConfigBackupService {
 
     private fun isLocalPetKey(key: String) = key == CatDenSettings.ADOPTED || key == CatDenSettings.MODEL_ID
 
+    /** 分节并集匹配（exact+prefix），备份白名单的分节层。 */
+    private fun sectionMatcher(key: String): Boolean =
+        ConfigSectionGroups.any { it.matches(key) }
+
     fun exportJson(context: Context): String {
         val prefs = prefs(context)
         migrateLegacyPrefs(prefs)
         val settings = JSONObject()
         logicalEntries(prefs).forEach { (key, value) ->
-            if (key.startsWith("pref_") && key !in ConfigStorageSchema.privateKeys && !isLocalPetKey(key)) {
+            // 只导出白名单键：私密/端点/仅本机键永不导出，未知/别名键也不带出。
+            if (ConfigGuard.isWhitelistedBackupKey(key, ::sectionMatcher)) {
                 settings.put(key, exportValue(value))
             }
+        }
+        // 自检：导出内容绝不能含私密/端点键，命中即失败关闭而不是泄露。
+        check(settings.keys().asSequence().none { ConfigGuard.isBlockedKey(it) }) {
+            "Export contains blocked keys"
         }
         val appVersion = runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
@@ -63,20 +75,33 @@ internal object ConfigBackupService {
             .toString(2)
     }
 
+    /** 流式导入：边读边计数，超 2MB 立即中止，不先全量读入。 */
+    fun importJson(context: Context, input: InputStream): Int {
+        val bytes = runCatching { ConfigGuard.readCapped(input) }
+            .getOrElse { throw InvalidConfigException() }
+        return importJson(context, bytes.toString(Charsets.UTF_8))
+    }
+
     fun importJson(context: Context, raw: String): Int {
-        val root = runCatching { JSONObject(raw) }.getOrElse { throw InvalidConfigException() }
-        val settings = root.optJSONObject("settings") ?: throw InvalidConfigException()
+        // 备份是纯配置 JSON，正常远小于此；按 UTF-8 字节计，超限视为损坏/恶意文件。
+        if (raw.toByteArray(Charsets.UTF_8).size > ConfigGuard.MAX_PAYLOAD_BYTES) {
+            throw InvalidConfigException()
+        }
+        // 严格解析：重复键、NaN/Infinity 字面量、超深嵌套、尾随垃圾一律拒绝
+        // （org.json 会静默吞重复键并接受非有限字面量）。
+        val root = ConfigGuard.parseStrictJson(raw) as? Map<*, *>
+            ?: throw InvalidConfigException()
+        val settings = root["settings"] as? Map<*, *> ?: throw InvalidConfigException()
         val values = linkedMapOf<String, Any>()
-        var totalSettingsKeys = 0
-        settings.keys().forEach { key ->
-            if (isLocalPetKey(key)) return@forEach
-            totalSettingsKeys++
-            val rawValue = settings.opt(key)
-            if (rawValue == null || rawValue === JSONObject.NULL) return@forEach
-            if (!key.startsWith("pref_") || !validPackageConfig(key, rawValue)) {
-                return@forEach
-            }
-            val value = BackupValueSanitizer.sanitizePrimitive(key, rawValue) ?: return@forEach
+        for ((rawKey, rawValue) in settings) {
+            val key = rawKey as? String ?: continue
+            if (isLocalPetKey(key)) continue
+            // 白名单+类型+值域：私密/端点/越界/大小写/空格/别名键跳过，嵌套对象拒绝，
+            // app_config 递归校验。单键非法只跳过该键，不整包失败。
+            if (!ConfigGuard.isWhitelistedBackupKey(key, ::sectionMatcher)) continue
+            if (rawValue == null) continue
+            val guarded = ConfigGuard.sanitizeValue(key, rawValue) ?: continue
+            val value = BackupValueSanitizer.sanitizePrimitive(key, guarded) ?: continue
             val normalized: Any? = when (key) {
                 CatDenSettings.SHOW_ON_ISLAND, CatDenSettings.QUIET, CatDenSettings.EXPANDABLE,
                 CatDenSettings.SHOW_IN_BOTTOM_BAR, CatDenSettings.FIXED_WIDTH_ENABLED,
@@ -112,18 +137,34 @@ internal object ConfigBackupService {
                 values[key] = normalized
             }
         }
-        if (totalSettingsKeys > 0 && values.isEmpty()) {
+        // 过滤后 0 键：报错且不清原配置。
+        if (values.isEmpty()) {
             throw InvalidConfigException()
         }
-        root.optString("appVersion").trim().takeIf(String::isNotEmpty)?.let { appVersion ->
-            values.putIfAbsent("pref_config_app_version", appVersion)
+        (root["appVersion"] as? String)?.trim()?.takeIf(String::isNotEmpty)?.let { appVersion ->
+            if (appVersion.length <= 64) values.putIfAbsent("pref_config_app_version", appVersion)
         }
 
         val prefs = prefs(context)
-        val editor = prefs.edit()
-        logicalEntries(prefs).keys.filter(::isImportedAppConfigKey).forEach {
-            editor.remove(storageKey(it))
+        val entries = logicalEntries(prefs)
+        // 仅当备份确实带应用级配置时才整体替换旧应用配置；只删白名单内的
+        // app_config/旧版动态键，私密键永不触碰。
+        val importsAppConfig = values.keys.any(::isImportedAppConfigKey)
+        val removals = if (importsAppConfig) {
+            entries.keys.filter {
+                isImportedAppConfigKey(it) && !ConfigGuard.isBlockedKey(it) &&
+                    ConfigGuard.isWhitelistedBackupKey(it, ::sectionMatcher)
+            }
+        } else {
+            emptyList()
         }
+        val importedVersion = (root["version"] as? Number)?.toInt() ?: 1
+        val affected = (removals + values.keys +
+            if (importedVersion >= schemaVersion) listOf("pref_config_schema_version") else emptyList()
+            ).distinct()
+        val backup = affected.associateWith { entries[it] }
+        val editor = prefs.edit()
+        removals.forEach { editor.remove(storageKey(it)) }
         var count = 0
         values.forEach { (key, value) ->
             when (value) {
@@ -137,11 +178,24 @@ internal object ConfigBackupService {
             }
             count++
         }
-        val importedVersion = root.optInt("version", 1)
         if (importedVersion >= schemaVersion) {
             editor.putLong(storageKey("pref_config_schema_version"), schemaVersion.toLong())
         }
-        if (!editor.commit()) throw IllegalStateException("SharedPreferences commit failed")
+        if (!editor.commit()) {
+            // commit 失败回滚快照，不半写。
+            val rollback = prefs.edit()
+            backup.forEach { (key, old) ->
+                when (old) {
+                    null -> rollback.remove(storageKey(key))
+                    is Boolean -> rollback.putBoolean(storageKey(key), old)
+                    is Number -> rollback.putLong(storageKey(key), old.toLong())
+                    is String -> rollback.putString(storageKey(key), old)
+                    else -> rollback.remove(storageKey(key))
+                }
+            }
+            rollback.commit()
+            throw IllegalStateException("SharedPreferences commit failed")
+        }
         return count + migrateLegacyPrefs(prefs, force = importedVersion < schemaVersion)
     }
 
@@ -320,12 +374,6 @@ internal object ConfigBackupService {
         value ?: JSONObject.NULL
     }
 
-    private fun validPackageConfig(key: String, value: Any?): Boolean {
-        if (!key.startsWith(appConfigPrefix)) return true
-        val packageName = key.removePrefix(appConfigPrefix)
-        return packageName.matches(Regex("^[A-Za-z0-9._]+$")) && value is String &&
-            runCatching { JSONObject(value) }.isSuccess
-    }
 
     private fun legacyPackageName(key: String): String? {
         (ConfigStorageSchema.toastFields.values + ConfigStorageSchema.notificationFields.values).firstOrNull { key.startsWith(it.prefix) }?.let {

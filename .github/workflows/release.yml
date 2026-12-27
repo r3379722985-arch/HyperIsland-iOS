@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - 'test/**'
     tags:
       - 'v*'
   workflow_dispatch:
@@ -40,6 +41,15 @@ jobs:
           VERSION_NAME="${INPUT_VERSION:-$CURRENT_NAME}"
           VERSION_CODE="$CURRENT_CODE"
 
+          # tag 发布时 tag 必须与 gradle.properties 的版本号一致，
+          # 否则 Release 会挂到另一个 tag 名下，产物版本对不上。
+          if [[ "${{ github.event_name }}" == "push" && "${{ github.ref }}" == refs/tags/v* ]]; then
+            if [[ "${{ github.ref_name }}" != "v$CURRENT_NAME" ]]; then
+              echo "::error::Tag ${{ github.ref_name }} does not match appVersionName v$CURRENT_NAME in android/gradle.properties."
+              exit 1
+            fi
+          fi
+
           SHOULD_RELEASE="false"
           if [[ "${{ github.event_name }}" == "push" && "${{ github.ref }}" == refs/tags/v* ]]; then
             SHOULD_RELEASE="true"
@@ -64,20 +74,39 @@ jobs:
           gradle-version: wrapper
           cache-disabled: false
 
-      - name: Prepare signing keystore (optional)
+      - name: Prepare signing keystore
         id: sign
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          SHOULD_RELEASE: ${{ steps.version.outputs.should_release }}
         run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
+          SECRET_COUNT=0
+          [ -n "$KEYSTORE_BASE64" ] && SECRET_COUNT=$((SECRET_COUNT + 1))
+          [ -n "$KEYSTORE_PASSWORD" ] && SECRET_COUNT=$((SECRET_COUNT + 1))
+          [ -n "$KEY_ALIAS" ] && SECRET_COUNT=$((SECRET_COUNT + 1))
+          [ -n "$KEY_PASSWORD" ] && SECRET_COUNT=$((SECRET_COUNT + 1))
+
+          if [ "$SECRET_COUNT" -eq 4 ]; then
             printf '%s' "$KEYSTORE_BASE64" | base64 -d > android/app/release.jks
+            # 提前验证 keystore 能打开且 alias 存在，密码/别名配错直接 fail，
+            # 不等 assembleRelease 才报错（更不能退回 debug 签名）。
+            if ! keytool -list -keystore android/app/release.jks -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" > /dev/null 2>&1; then
+              echo "::error::Release keystore cannot be opened with KEYSTORE_PASSWORD or KEY_ALIAS does not exist."
+              exit 1
+            fi
             echo "keystore_path=release.jks" >> "$GITHUB_OUTPUT"
             echo "signing_mode=release" >> "$GITHUB_OUTPUT"
             echo "::notice::Using configured release keystore from repository secrets."
+          elif [ "$SECRET_COUNT" -gt 0 ]; then
+            echo "::error::Partial signing secrets detected ($SECRET_COUNT/4); configure all four KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD secrets."
+            exit 1
           else
             echo "keystore_path=" >> "$GITHUB_OUTPUT"
             echo "signing_mode=debug-fallback" >> "$GITHUB_OUTPUT"
-            echo "::warning::KEYSTORE_BASE64 secret not set; falling back to debug signing."
+            echo "::warning::Signing secrets not set; falling back to debug signing. Configure the 4 keystore secrets for persistent in-place upgrades."
           fi
 
       - name: Run unit tests

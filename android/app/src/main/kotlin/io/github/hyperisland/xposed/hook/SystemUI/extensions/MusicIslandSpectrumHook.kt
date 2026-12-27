@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.widget.FrameLayout
+import io.github.hyperisland.xposed.ConfigManager
 import io.github.hyperisland.xposed.hook.BaseHook
 import io.github.hyperisland.xposed.hook.SystemUI.extensions.spectrum.ArtworkPalette
 import io.github.hyperisland.xposed.hook.SystemUI.extensions.spectrum.MediaRoute
@@ -26,6 +27,11 @@ object MusicIslandSpectrumHook : BaseHook() {
     private const val HOLDER = "miui.systemui.dynamicisland.module.IslandIconViewHolder"
     private const val CONTROLLER =
         "com.android.systemui.statusbar.notification.mediaisland.MiuiIslandMediaControllerImpl"
+    private const val PREF_ENABLED = "pref_music_island_spectrum"
+
+    /** lazy 安装只装一次；关掉开关后回调首行查开关，不再更新频谱/注入视图。 */
+    private fun isEnabled(): Boolean = ConfigManager.getBoolean(PREF_ENABLED, false)
+
     private val hooked = Collections.newSetFromMap(WeakHashMap<Class<*>, Boolean>())
     private val main = Handler(Looper.getMainLooper())
 
@@ -84,6 +90,7 @@ object MusicIslandSpectrumHook : BaseHook() {
             val artwork = media.field("artwork")
             val mediaId = media.field("mediaId")
             module.profiledHook("MusicIslandSpectrumHook", method).intercept { chain ->
+                if (!isEnabled()) return@intercept chain.proceed()
                 val result = chain.proceed()
                 runCatching {
                     val controller = chain.thisObject
@@ -133,6 +140,7 @@ object MusicIslandSpectrumHook : BaseHook() {
                 event in setOf("onShow", "onHidden", "onDetach", "playAnimation", "registerLottieCallback")
             if (!bind && !lifecycle) continue
             module.profiledHook("MusicIslandSpectrumHook", method).intercept { chain ->
+                val enabled = isEnabled()
                 val result = chain.proceed()
                 val holder = chain.thisObject?.let(::WeakReference)
                 onMain {
@@ -141,6 +149,11 @@ object MusicIslandSpectrumHook : BaseHook() {
                         val container = containerField.get(instance) as? FrameLayout ?: return@runCatching
                         val existing = (0 until container.childCount).firstNotNullOfOrNull {
                             container.getChildAt(it) as? SpectrumView
+                        }
+                        if (!enabled) {
+                            // 关开关后摘掉已注入的频谱视图并恢复原图标。
+                            existing?.dispose()
+                            return@runCatching
                         }
                         when (event) {
                             "onDetach" -> existing?.dispose()

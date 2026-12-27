@@ -200,7 +200,7 @@ class MainActivity : ComponentActivity() {
     private fun openPrivacyPolicy() {
         val language = resources.configuration.locales.get(0).language
         val path = if (language.equals("zh", ignoreCase = true)) "privacy" else "en/privacy"
-        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("$PRIVACY_POLICY_BASE_URL/$path")))
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("$PRIVACY_POLICY_BASE_URL/$path"))) }
     }
 
     private companion object {

@@ -10,13 +10,19 @@
     <uses-permission android:name="io.github.hyperisland.SEND_ISLAND" />
 
     <!--
-        跨应用屏幕录制控制权限（normal 级）。
-        第三方应用在清单中声明 <uses-permission> 后即可通过
-        ScreenRecorderControlService 查询状态与控制录制。
+        跨应用屏幕录制控制权限（signature 级）。
+        此前是 normal 级：任意应用在清单里声明一下就能静默开始/停止录屏。
+        改为 signature 后只有与本模块同签名的应用能拿到；小米录屏与安全中心
+        不靠这个权限放行，而是服务按 Messenger 的 sendingUid 包名白名单判定
+        （见 ScreenRecorderAccess）。服务本身必须 exported 才能被录屏进程绑定，
+        鉴权在每条消息上做，不靠 exported=false。
+        本模块不使用 MediaProjection：录制由小米录屏应用完成，这里只是控制通道，
+        因此也没有 mediaProjection 前台服务类型可声明。
     -->
     <permission
         android:name="io.github.hyperisland.permission.CONTROL_SCREEN_RECORDER"
-        android:protectionLevel="normal" />
+        android:protectionLevel="signature" />
+    <uses-permission android:name="io.github.hyperisland.permission.CONTROL_SCREEN_RECORDER" />
 
     <!-- 下载管理权限 -->
     <uses-permission android:name="android.permission.DOWNLOAD_WITHOUT_NOTIFICATION"/>

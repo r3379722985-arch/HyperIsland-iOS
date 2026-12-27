@@ -106,6 +106,8 @@ internal object RemotePrefsRouting {
         "pref_home_assistant_subscriptions",
         "pref_home_assistant_screen_off_power_save",
         "pref_home_assistant_display_seconds",
+        // HA 证书指纹（非 pref_ 前缀，防预设/备份写入），与 HA 其他键同组。
+        "ha_cert_pin_v1",
         "pref_hide_lockscreen_face_unlock_icon",
         "pref_lockscreen_negative_page_mode",
         "pref_lockscreen_negative_page_enabled",

@@ -6,13 +6,17 @@ import android.content.Context
 import android.content.BroadcastReceiver
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -25,7 +29,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -63,6 +69,7 @@ import io.github.hyperisland.compose.service.IslandMaterialService
 import io.github.hyperisland.compose.service.TestNotificationService
 import io.github.hyperisland.utils.HyperOsVersionUtil
 import io.github.hyperisland.utils.HyperLightCompatibility
+import io.github.hyperisland.utils.LiquidGlassDefaults
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.DropdownEntry
@@ -520,6 +527,7 @@ private fun MaterialStateContent(
                         endIcon = MiuixIcons.Symbol.ChevronForward.imageVector,
                         onClick = onPickColor,
                     )
+                    BlendOpacityControl(config = config, onConfigChange = onConfigChange)
                     AnimatedVisibility(visible = config.type == IslandMaterialType.SoftGlass) {
                         PreferenceSwitch(
                             title = stringResource(R.string.material_highlight_switch),
@@ -532,6 +540,92 @@ private fun MaterialStateContent(
             }
         }
     }
+}
+
+/**
+ * 混合不透明度滑杆：拖动只更新本地草稿（预览与警告跟随草稿），
+ * 松手（onValueChangeFinished）才落盘；clamp 0–100，恢复默认 60%。
+ */
+@Composable
+private fun BlendOpacityControl(
+    config: IslandMaterialConfig,
+    onConfigChange: (IslandMaterialConfig) -> Unit,
+) {
+    var draft by remember(config.blendOpacity) {
+        mutableFloatStateOf(LiquidGlassDefaults.clampBlendOpacity(config.blendOpacity).toFloat())
+    }
+    val draftPercent = LiquidGlassDefaults.clampBlendOpacity(draft)
+    PreferenceSlider(
+        title = stringResource(R.string.material_blend_opacity),
+        icon = null,
+        value = draft,
+        valueText = "$draftPercent%",
+        valueRange = 0f..100f,
+        steps = 99,
+        resetVisible = draftPercent != LiquidGlassDefaults.DEFAULT_BLEND_OPACITY,
+        onReset = {
+            draft = LiquidGlassDefaults.DEFAULT_BLEND_OPACITY.toFloat()
+            onConfigChange(
+                config.copy(blendOpacity = LiquidGlassDefaults.DEFAULT_BLEND_OPACITY),
+            )
+        },
+        onValueChange = { draft = LiquidGlassDefaults.clampBlendOpacity(it).toFloat() },
+        onValueChangeFinished = {
+            onConfigChange(config.copy(blendOpacity = draftPercent))
+        },
+    )
+    AnimatedVisibility(
+        visible = LiquidGlassDefaults.blendOpacityNeedsWarning(draftPercent),
+    ) {
+        Text(
+            text = stringResource(R.string.material_blend_opacity_low_warning),
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
+            color = MiuixTheme.colorScheme.error,
+            fontSize = MiuixTheme.textStyles.body2.fontSize,
+        )
+    }
+    // 黑 / 白 / 彩三背景预览：岛底 = 混合色按草稿不透明度叠在背景上，白字示意。
+    val tint = parseHexColor(config.blendColor, Color.Black)
+        .copy(alpha = draftPercent / 100f)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 18.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        listOf(Color.Black, Color.White, Color(0xFF2E7CF6)).forEach { background ->
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(background),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp)
+                        .height(28.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(tint),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "Aa",
+                        color = Color.White,
+                        fontSize = MiuixTheme.textStyles.body2.fontSize,
+                    )
+                }
+            }
+        }
+    }
+    Text(
+        text = stringResource(R.string.material_blend_preview),
+        modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp),
+        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        fontSize = MiuixTheme.textStyles.body2.fontSize,
+    )
 }
 
 @Composable

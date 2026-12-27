@@ -20,6 +20,7 @@ import android.graphics.drawable.Drawable
 import android.os.Handler
 import android.os.Looper
 import android.view.View
+import io.github.hyperisland.utils.LiquidGlassDefaults
 import io.github.hyperisland.xposed.logError
 import java.lang.ref.WeakReference
 import java.lang.reflect.Method
@@ -100,12 +101,31 @@ internal class LiquidGlassDrawable(
     private var config = initialConfig
     private var tiltAttached = false
 
+    // 可见性门控：visible && attached && 亮屏才截屏/陀螺仪。
+    // 共享进程级 LiquidGlassScreenMonitor 单例（WeakHashMap），避免多实例重复注册或异常泄漏。
+    @Volatile
+    private var screenInteractive: Boolean = true
+
     init {
         child.callback = this
         screenCapture.updateSettings(config.captureFps, config.captureScale)
         applyFixedLightDirection()
+        screenInteractive = LiquidGlassScreenMonitor.attach(context, this)
         updateTiltRegistration()
         updateCaptureState()
+    }
+
+    internal fun onScreenInteractiveChanged(interactive: Boolean) {
+        screenInteractive = interactive
+        if (!interactive) {
+            updateTiltRegistration()
+            screenCapture.updateViewSnapshot(false)
+            stopCapture()
+        } else {
+            updateTiltRegistration()
+            updateCaptureState()
+            hostView.get()?.postInvalidateOnAnimation()
+        }
     }
 
     fun setCornerRadius(radius: Float) {
@@ -154,7 +174,13 @@ internal class LiquidGlassDrawable(
     }
 
     private fun updateTiltRegistration() {
-        val shouldAttach = config.enabled && config.gyroscope
+        val host = hostView.get()
+        val shouldAttach = config.enabled && config.gyroscope &&
+            LiquidGlassDefaults.shouldRunGlass(
+                visible = isVisible && drawableAlpha > 0f,
+                attached = host?.isAttachedToWindow == true && host.isShown,
+                screenOn = screenInteractive,
+            )
         if (shouldAttach == tiltAttached) return
         tiltAttached = shouldAttach
         if (shouldAttach) {
@@ -197,9 +223,15 @@ internal class LiquidGlassDrawable(
 
     private fun shouldCaptureNow(): Boolean {
         if (!config.enabled || !config.trueRefraction) return false
-        if (!isVisible || drawableAlpha <= 0f || bounds.isEmpty) return false
+        if (bounds.isEmpty) return false
         val host = hostView.get() ?: return false
         val content = contentView?.get() ?: return false
+        if (!LiquidGlassDefaults.shouldRunGlass(
+                visible = isVisible && drawableAlpha > 0f,
+                attached = host.isAttachedToWindow && content.isAttachedToWindow,
+                screenOn = screenInteractive,
+            )
+        ) return false
         return isActuallyVisible(host) && isActuallyVisible(content)
     }
 
@@ -310,6 +342,8 @@ internal class LiquidGlassDrawable(
     }
 
     override fun draw(canvas: Canvas) {
+        // host 可能在 init 之后才 attach，draw 时再核对一次陀螺仪门控。
+        updateTiltRegistration()
         val canCapture = updateCaptureState()
         if (!loggedFirstDraw) {
             loggedFirstDraw = true
@@ -431,6 +465,7 @@ internal class LiquidGlassDrawable(
         child.alpha = alpha
         drawableAlpha = alpha.coerceIn(0, 255) / 255f
         if (drawableAlpha <= 0f) edgeHighlight.hide()
+        updateTiltRegistration()
         updateCaptureState()
         invalidateSelf()
     }
@@ -439,6 +474,7 @@ internal class LiquidGlassDrawable(
         child.setVisible(visible, restart)
         val changed = super.setVisible(visible, restart)
         if (!visible) edgeHighlight.hide()
+        updateTiltRegistration()
         updateCaptureState()
         return changed
     }
@@ -465,6 +501,7 @@ internal class LiquidGlassDrawable(
     }
 
     fun release() {
+        runCatching { LiquidGlassScreenMonitor.detach(this) }
         if (tiltAttached) runCatching { LiquidGlassTiltController.detach(this) }
         tiltAttached = false
         edgeHighlight.release()

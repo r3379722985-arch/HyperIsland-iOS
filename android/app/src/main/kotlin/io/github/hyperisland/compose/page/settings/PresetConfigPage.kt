@@ -59,6 +59,7 @@ import io.github.hyperisland.compose.theme.uiGlassPopupVisuals
 import io.github.hyperisland.compose.data.ConfigPreset
 import io.github.hyperisland.compose.data.ConfigSectionGroups
 import io.github.hyperisland.compose.data.InstalledAppsRepository
+import io.github.hyperisland.compose.data.LiquidGlassMigration
 import io.github.hyperisland.compose.data.FlutterPrefsRepository
 import io.github.hyperisland.compose.data.PresetSortOrder
 import io.github.hyperisland.compose.data.PresetStore
@@ -252,7 +253,13 @@ internal fun PresetConfigPage(
         }
         runLocalAction(
             action = {
-                runCatching { ConfigPreset.fromJson(JSONObject(text)) }.getOrNull()
+                runCatching {
+                    // 剪贴板预设不可信：限长 + 严格 JSON（重复键/NaN/超深嵌套拒绝）后才解析。
+                    check(text.toByteArray(Charsets.UTF_8).size <=
+                        io.github.hyperisland.data.ConfigGuard.MAX_PAYLOAD_BYTES)
+                    check(io.github.hyperisland.data.ConfigGuard.isStrictJson(text))
+                    ConfigPreset.fromJson(JSONObject(text))
+                }.getOrNull()
                     ?.takeIf { it.title.isNotBlank() }
                     ?.let { preset ->
                         // 云端归属只属于原上传设备。
@@ -645,8 +652,15 @@ internal fun PresetConfigPage(
             onApply = { effective, selectedSectionIds ->
                 runLocalAction(
                     action = {
-                        PresetStore.apply(context, effective, selectedSectionIds)
-                        effective.sections.filterKeys { it in selectedSectionIds }.values.sumOf { it.length() }
+                        // 旧预设里的旧液态玻璃默认先升级、缺失的 softDarker/描边
+                        // 用当前值补齐，再整体替换，避免重新应用把新值覆盖回去。
+                        val prepared = LiquidGlassMigration.preparePresetForApply(
+                            context,
+                            effective,
+                            selectedSectionIds,
+                        )
+                        PresetStore.apply(context, prepared, selectedSectionIds)
+                        prepared.sections.filterKeys { it in selectedSectionIds }.values.sumOf { it.length() }
                     },
                     onComplete = { count ->
                         appliedCount = count

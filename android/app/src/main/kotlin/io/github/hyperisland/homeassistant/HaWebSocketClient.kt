@@ -11,7 +11,8 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.URI
 import java.security.SecureRandom
-import javax.net.ssl.SSLSocketFactory
+import javax.net.ssl.SNIHostName
+import javax.net.ssl.SSLSocket
 
 /**
  * 极简 WebSocket 客户端，只服务 Home Assistant 的 `/api/websocket`。
@@ -34,6 +35,8 @@ internal class HaWebSocketClient(
     private val rawUrl: String,
     private val accessToken: String,
     private val listener: Listener,
+    /** 用户此前确认过的自签证书指纹；系统校验通过时不依赖它。 */
+    private val certPin: HaCertPin? = null,
 ) {
 
     interface Listener {
@@ -43,8 +46,12 @@ internal class HaWebSocketClient(
         /** 每一条已认证之后的 JSON 文本消息。 */
         fun onJson(message: org.json.JSONObject)
 
-        /** 连接异常结束；[authFailed] 表示服务端明确拒绝令牌。 */
-        fun onFailure(message: String, authFailed: Boolean)
+        /**
+         * 连接异常结束；[authFailed] 表示服务端明确拒绝令牌。
+         * [certChallenge] 非空表示 TLS 证书未通过校验且需要用户确认/知晓，
+         * 此时令牌尚未发送，重连没有意义，等用户在设置页处理。
+         */
+        fun onFailure(message: String, authFailed: Boolean, certChallenge: HaCertChallenge? = null)
 
         /** 主动 [stop] 导致的结束。 */
         fun onStopped()
@@ -95,14 +102,45 @@ internal class HaWebSocketClient(
             val resolved = resolveTarget(rawUrl)
             target = resolved
 
-            val connection = if (resolved.secure) {
-                SSLSocketFactory.getDefault().createSocket()
+            val tlsGate = if (resolved.secure) HaTlsGate(certPin) else null
+            val connection = if (tlsGate != null) {
+                tlsGate.socketFactory().createSocket() as SSLSocket
             } else {
                 Socket()
             }
             connection.tcpNoDelay = true
+            if (connection is SSLSocket) {
+                // SNI：反向代理按域名分流时需要；IP 字面量不设（SNIHostName 会拒绝）。
+                runCatching {
+                    val params = connection.sslParameters
+                    params.serverNames = java.util.Collections.singletonList<javax.net.ssl.SNIServerName>(
+                        SNIHostName(resolved.host),
+                    )
+                    connection.sslParameters = params
+                }
+            }
             connection.connect(InetSocketAddress(resolved.host, resolved.port), CONNECT_TIMEOUT_MS)
             socket = connection
+            if (connection is SSLSocket && tlsGate != null) {
+                // 先完成 TLS 握手并做链+主机名+指纹判定，通过后才发 WS 握手与令牌。
+                // 裸 SSLSocket 不做主机名校验，必须自己补（见 HaTlsGate）。
+                connection.soTimeout = HANDSHAKE_TIMEOUT_MS
+                connection.startHandshake()
+                val decision = tlsGate.verify(resolved.host, resolved.port, connection.session)
+                if (!tlsGate.isAccepted(decision)) {
+                    throw HaCertException(
+                        message = when (decision) {
+                            HaCertPinning.Decision.CHANGED ->
+                                "TLS 证书已变更（${resolved.host}:${resolved.port}），已停止连接"
+                            HaCertPinning.Decision.EXPIRED ->
+                                "TLS 证书已过期或尚未生效（${resolved.host}:${resolved.port}）"
+                            else ->
+                                "TLS 证书未通过系统校验（${resolved.host}:${resolved.port}），需要确认指纹"
+                        },
+                        challenge = tlsGate.challenge(resolved.host, resolved.port, decision),
+                    )
+                }
+            }
             // 握手阶段同样要限时：服务端接了 TCP 却不回 101 时，裸读会永远阻塞，
             // 会话线程就卡死在 latch.await() 上了（这正是「断了不重连」的成因之一）。
             connection.soTimeout = HANDSHAKE_TIMEOUT_MS
@@ -127,7 +165,11 @@ internal class HaWebSocketClient(
             if (stopped) {
                 notifyStopped()
             } else {
-                fail(describe(t, target), t is HaAuthException)
+                fail(
+                    describe(t, target),
+                    t is HaAuthException,
+                    (t as? HaCertException)?.challenge,
+                )
             }
         } finally {
             heartbeatThread?.interrupt()
@@ -187,6 +229,7 @@ internal class HaWebSocketClient(
         val where = target?.let { "（$it）" } ?: ""
         return when (t) {
             is HaAuthException -> t.message ?: "认证失败"
+            is HaCertException -> t.message ?: "TLS 证书校验失败"
             is javax.net.ssl.SSLPeerUnverifiedException ->
                 "TLS 证书校验失败$where：${t.message.orEmpty()}"
             is javax.net.ssl.SSLHandshakeException ->
@@ -412,10 +455,14 @@ internal class HaWebSocketClient(
         }
     }
 
-    private fun fail(message: String, authFailed: Boolean) {
+    private fun fail(
+        message: String,
+        authFailed: Boolean,
+        certChallenge: HaCertChallenge? = null,
+    ) {
         if (finished) return
         finished = true
-        listener.onFailure(message, authFailed)
+        listener.onFailure(message, authFailed, certChallenge)
     }
 
     private fun notifyStopped() {
@@ -458,6 +505,12 @@ internal class HaWebSocketClient(
 
     /** 认证被拒：重连没有意义，交回调用方展示错误。 */
     class HaAuthException(message: String) : IllegalStateException(message)
+
+    /** TLS 证书未通过校验：令牌未发送，等用户确认指纹后再连。 */
+    class HaCertException(
+        message: String,
+        val challenge: HaCertChallenge?,
+    ) : IllegalStateException(message)
 
     private companion object {
         const val THREAD_NAME = "HyperIsland-HA-WS"

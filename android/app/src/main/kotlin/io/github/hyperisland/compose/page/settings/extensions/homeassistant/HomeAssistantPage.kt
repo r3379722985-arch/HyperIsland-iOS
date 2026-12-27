@@ -98,7 +98,15 @@ internal fun HomeAssistantPage(
     }
     val subscriptions = remember(subscriptionsRaw) { HaSubscription.parseList(subscriptionsRaw) }
 
-    val connection = rememberHomeAssistantConnection(enabled.value, savedUrl, savedToken)
+    var certPinRaw by remember {
+        mutableStateOf(prefs.getString(HomeAssistantContract.PREF_CERT_PIN, ""))
+    }
+    val connection = rememberHomeAssistantConnection(
+        enabled.value,
+        savedUrl,
+        savedToken,
+        certPinRaw,
+    )
 
     var sheetShown by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<HaSubscription?>(null) }
@@ -111,6 +119,7 @@ internal fun HomeAssistantPage(
         tokenValue: String = savedToken,
         subscriptionList: List<HaSubscription> = subscriptions,
         screenOffPowerSaveValue: Boolean = screenOffPowerSave.value,
+        certPinValue: String = certPinRaw,
     ) {
         context.sendBroadcast(
             Intent(HomeAssistantContract.ACTION_CONFIG_CHANGED).apply {
@@ -126,6 +135,7 @@ internal fun HomeAssistantPage(
                     HomeAssistantContract.EXTRA_SCREEN_OFF_POWER_SAVE,
                     screenOffPowerSaveValue,
                 )
+                putExtra(HomeAssistantContract.EXTRA_CERT_PIN, certPinValue)
             },
         )
     }
@@ -400,6 +410,59 @@ internal fun HomeAssistantPage(
             }
             AppActionButton(
                 onClick = { pendingDelete = null },
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColorsPrimary(),
+            ) {
+                Text(stringResource(R.string.cancel))
+            }
+        }
+    }
+    // TLS 证书确认：首次自签要用户核对指纹；指纹变更单独警告。确认前令牌没有发出去。
+    val challenge = connection.certChallenge
+    AppDialog(
+        show = challenge != null,
+        title = stringResource(
+            when {
+                challenge?.expired == true -> R.string.ha_cert_expired_title
+                challenge?.changed == true -> R.string.ha_cert_changed_title
+                else -> R.string.ha_cert_title
+            },
+        ),
+        summary = challenge?.let {
+            stringResource(
+                when {
+                    it.expired -> R.string.ha_cert_expired_summary
+                    it.changed -> R.string.ha_cert_changed_summary
+                    else -> R.string.ha_cert_summary
+                },
+                "${it.host}:${it.port}",
+                it.displayFingerprint(),
+            )
+        },
+        onDismissRequest = { connection.clearCertChallenge() },
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (challenge != null && !challenge.expired) {
+                AppActionButton(
+                    onClick = {
+                        val pin = challenge.toPin().encode()
+                        certPinRaw = pin
+                        prefs.putString(HomeAssistantContract.PREF_CERT_PIN, pin)
+                        connection.clearCertChallenge()
+                        notifyRuntime(certPinValue = pin)
+                        connection.reconnect(certPinRaw = pin)
+                    },
+                    modifier = Modifier.weight(1f),
+                    colors = haButtonColors(),
+                ) {
+                    Text(stringResource(R.string.ha_cert_trust))
+                }
+            }
+            AppActionButton(
+                onClick = { connection.clearCertChallenge() },
                 modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.buttonColorsPrimary(),
             ) {

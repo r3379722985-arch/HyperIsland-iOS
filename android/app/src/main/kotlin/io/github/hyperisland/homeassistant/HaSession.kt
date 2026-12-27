@@ -28,6 +28,7 @@ internal class HaSession(
     private val token: String,
     private val listener: Listener,
     private val watchedEntityIds: Set<String> = emptySet(),
+    private val certPin: HaCertPin? = null,
 ) {
 
     interface Listener {
@@ -54,6 +55,12 @@ internal class HaSession(
          * 服务端回了什么、是不是被 `id` 不匹配挡掉了。
          */
         fun onServerMessage(summary: String) = Unit
+
+        /**
+         * TLS 证书需要用户确认（首次自签/指纹变更/过期）。
+         * 会话随即停止且不自动重连；设置页确认后用新指纹重建会话。
+         */
+        fun onCertChallenge(challenge: HaCertChallenge) = Unit
     }
 
     private val stopped = AtomicBoolean(false)
@@ -134,10 +141,17 @@ internal class HaSession(
                 handleMessage(message)
             }
 
-            override fun onFailure(message: String, authFailed: Boolean) {
+            override fun onFailure(
+                message: String,
+                authFailed: Boolean,
+                certChallenge: HaCertChallenge?,
+            ) {
                 lastFailureMessage = message
                 if (authFailed) {
                     this@HaSession.authFailedMessage = message
+                }
+                if (certChallenge != null) {
+                    this@HaSession.certChallenge = certChallenge
                 }
                 latch.countDown()
             }
@@ -145,7 +159,7 @@ internal class HaSession(
             override fun onStopped() {
                 latch.countDown()
             }
-        })
+        }, certPin)
         try {
             client = socket
             listener.onStatus(HaStatus.Connecting)
@@ -162,6 +176,16 @@ internal class HaSession(
         }
         if (stopped.get()) return false
 
+        val challenge = certChallenge
+        if (challenge != null) {
+            certChallenge = null
+            // 证书问题靠重连解决不了：停在这里，等用户在设置页确认指纹后重建会话。
+            listener.onStatus(HaStatus.Failed, lastFailureMessage)
+            lastFailureMessage = null
+            runCatching { listener.onCertChallenge(challenge) }
+            return false
+        }
+
         val failure = authFailedMessage
         if (failure != null) {
             authFailedMessage = null
@@ -175,6 +199,8 @@ internal class HaSession(
     }
 
     @Volatile private var authFailedMessage: String? = null
+
+    @Volatile private var certChallenge: HaCertChallenge? = null
 
     /** 最近一次失败原因，随 [HaStatus.Failed] 一起回调给界面。 */
     @Volatile private var lastFailureMessage: String? = null

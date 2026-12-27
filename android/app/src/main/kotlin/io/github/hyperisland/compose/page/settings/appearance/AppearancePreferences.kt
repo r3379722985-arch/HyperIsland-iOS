@@ -153,7 +153,7 @@ internal fun usesSoftGlass(raw: String): Boolean = materialType(raw) == "soft_gl
 internal fun usesGlass(raw: String): Boolean = materialType(raw) in setOf("highlight_glass", "liquid_glass", "soft_glass")
 
 /** 柔光玻璃依赖澎湃 OS4 的系统仿生能力，OS3 上材质页已不下发该类型。 */
-internal fun isSoftGlassSupported(): Boolean = HyperOsVersionUtil.getMajorVersion() != 3
+internal fun isSoftGlassSupported(): Boolean = HyperOsVersionUtil.getMajorVersion() >= 4
 private fun materialType(raw: String): String = runCatching {
     JSONObject(raw).optString("type", "default")
 }.getOrDefault("default")

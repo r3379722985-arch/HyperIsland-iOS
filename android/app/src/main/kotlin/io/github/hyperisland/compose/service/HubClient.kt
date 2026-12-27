@@ -2,6 +2,7 @@ package io.github.hyperisland.compose.service
 
 import io.github.hyperisland.BuildConfig
 import io.github.hyperisland.compose.data.ConfigPreset
+import io.github.hyperisland.data.ConfigGuard
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -27,6 +28,9 @@ internal object HubClient {
     private const val BASE = "https://hyperisland-hub.1812z.top"
     private const val CONNECT_TIMEOUT = 10_000
     private const val READ_TIMEOUT = 20_000
+    private const val MAX_RESPONSE_BYTES = 2_000_000
+    private const val MAX_REDIRECTS = 3
+    private const val BASE_HOST = "hyperisland-hub.1812z.top"
 
     /** 云端预设 id 前缀，避免与本机 UUID 冲突，也用于识别来源。 */
     private const val ID_PREFIX = "hub:"
@@ -52,6 +56,8 @@ internal object HubClient {
     /** 拉取配置详情（含正文）。此接口会在服务端累加下载量。 */
     suspend fun detail(preset: ConfigPreset, deviceId: String? = null): ConfigPreset = withContext(Dispatchers.IO) {
         val id = rawCloudId(preset.id)
+        // id 拼进路径前校验形态，防 ../ 路径注入/查询串拼接。
+        if (!ConfigGuard.isValidHubId(id)) throw IOException("Invalid preset id")
         val (code, body) = request("GET", "/api/configs/$id", deviceId = deviceId)
         if (code !in 200..299) throw HubException(code, body.optString("error"), body.opt("detail"))
         body.toDetailPreset()
@@ -72,7 +78,14 @@ internal object HubClient {
         configId: String? = null,
     ): JSONObject = withContext(Dispatchers.IO) {
         val sections = JSONObject()
-        preset.sections.forEach { (id, value) -> sections.put(id, value) }
+        preset.sections.forEach { (id, value) ->
+            // 上传前自检剥离：私密/端点键绝不随预设上云（剪贴板夹带等来源）。
+            val copy = JSONObject(value.toString())
+            copy.keys().asSequence().toList()
+                .filter { ConfigGuard.isBlockedKey(it) }
+                .forEach { copy.remove(it) }
+            sections.put(id, copy)
+        }
         // 显式构造 Hub 信封（形态 A）：`payload` 必须是 JSON 对象，不能依赖服务端自动包裹，
         // 否则字段形态有偏差就会被 validateSubmission 判为“payload 必须是 JSON 对象”。
         val body = JSONObject()
@@ -83,7 +96,7 @@ internal object HubClient {
             // 客户端传什么都不作数。响应里会把服务端定下的值带回来。
             .put("payload", JSONObject().put("sections", sections))
         // 更新通道：configId 必须在服务端归一化之前从 body 顶层摘除，因此这里也只放在顶层。
-        configId?.takeIf { it.isNotBlank() }?.let { body.put("configId", it) }
+        configId?.takeIf { ConfigGuard.isValidHubId(it) }?.let { body.put("configId", it) }
         val (code, response) = request("POST", "/api/configs", body = body, deviceId = deviceId)
         if (code != HttpURLConnection.HTTP_ACCEPTED) {
             throw HubException(code, response.optString("error"), response.opt("detail"))
@@ -99,6 +112,7 @@ internal object HubClient {
      * 也看得到尚未过审的条目（那几个状态在公开列表里根本不存在）。
      */
     suspend fun myConfig(id: String, deviceId: String): JSONObject = withContext(Dispatchers.IO) {
+        if (!ConfigGuard.isValidHubId(id)) throw IOException("Invalid preset id")
         val (code, body) = request("GET", "/api/my-configs/$id", deviceId = deviceId)
         if (code !in 200..299) throw HubException(code, body.optString("error"), body.opt("detail"))
         body
@@ -122,28 +136,60 @@ internal object HubClient {
         body: JSONObject? = null,
         deviceId: String? = null,
     ): Pair<Int, JSONObject> {
-        val connection = (URL(BASE + path).openConnection() as HttpURLConnection).apply {
-            requestMethod = method
-            connectTimeout = CONNECT_TIMEOUT
-            readTimeout = READ_TIMEOUT
-            setRequestProperty("Accept", "application/json")
-            setRequestProperty("User-Agent", "HyperIsland/${BuildConfig.VERSION_NAME}")
-            if (deviceId != null) setRequestProperty("X-Device-Id", deviceId)
-            if (body != null) {
-                doOutput = true
-                setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+        var url = URL(BASE + path)
+        var redirects = 0
+        while (true) {
+            val connection = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = method
+                connectTimeout = CONNECT_TIMEOUT
+                readTimeout = READ_TIMEOUT
+                instanceFollowRedirects = false
+                setRequestProperty("Accept", "application/json")
+                // 只要 identity 编码，避免 gzip 解压炸弹；服务端仍返回 gzip 时走限长解压。
+                setRequestProperty("Accept-Encoding", "identity")
+                setRequestProperty("User-Agent", "HyperIsland/${BuildConfig.VERSION_NAME}")
+                if (deviceId != null) setRequestProperty("X-Device-Id", deviceId)
+                if (body != null) {
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                }
             }
-        }
-        return try {
-            if (body != null) {
-                connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            try {
+                if (body != null) {
+                    connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                }
+                val code = connection.responseCode
+                if (code in 300..399) {
+                    // 手动跟随重定向：最多 3 跳，每跳校验 https + 固定域名；
+                    // 只跟随 GET（POST 重定向不重放，避免请求体/设备头被带走）。
+                    val location = connection.getHeaderField("Location")
+                    if (method != "GET" || location == null || redirects >= MAX_REDIRECTS ||
+                        !ConfigGuard.isAllowedHubRedirect(location, BASE_HOST)
+                    ) {
+                        throw IOException("Blocked redirect")
+                    }
+                    redirects++
+                    url = URL(location)
+                    continue
+                }
+                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                val text = stream?.use { raw ->
+                    val input = if (connection.contentEncoding?.contains("gzip", ignoreCase = true) == true) {
+                        java.util.zip.GZIPInputStream(raw)
+                    } else {
+                        raw
+                    }
+                    // 解压后同样流式计数限长，超限中止。
+                    ConfigGuard.readCapped(input, MAX_RESPONSE_BYTES).toString(Charsets.UTF_8)
+                }.orEmpty()
+                // 严格 JSON 校验（重复键/NaN/超深嵌套拒绝）后再交给 org.json。
+                if (text.isNotEmpty() && !ConfigGuard.isStrictJson(text)) {
+                    throw IOException("Invalid preset response")
+                }
+                return code to runCatching { JSONObject(text) }.getOrElse { JSONObject() }
+            } finally {
+                connection.disconnect()
             }
-            val code = connection.responseCode
-            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-            val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-            code to runCatching { JSONObject(text) }.getOrElse { JSONObject() }
-        } finally {
-            connection.disconnect()
         }
     }
 

@@ -4,6 +4,7 @@ import io.github.hyperisland.xposed.diagnostics.profiledHook
 
 import android.content.Context
 import android.widget.Toast
+import io.github.hyperisland.xposed.ConfigManager
 import io.github.hyperisland.xposed.hook.BaseHook
 import io.github.libxposed.api.XposedModule
 import io.github.libxposed.api.XposedModuleInterface.PackageLoadedParam
@@ -28,12 +29,16 @@ import java.util.WeakHashMap
  * 屏蔽方式：命中的 Toast 实例登记到弱集合，`Toast#show()` 命中即跳过原方法 ——
  * 不猜 Toast 内部字段，也不会误伤 SystemUI 自己的其他 Toast。
  *
- * 开关 `pref_disable_bluetooth_unlock_toast` 关闭时本 Hook 完全不 init（见 HyperIslandModule），
- * 因此一个方法都不注入；改动开关需重启系统界面。
+ * 开关 `pref_disable_bluetooth_unlock_toast` 关闭时本 Hook 不 init（见 HyperIslandModule
+ * 的 lazy 安装，只装一次）；装上后关掉开关，两个回调首行查开关即放行，不再屏蔽，
+ * 无需重启 SystemUI。
  */
 object BluetoothUnlockToastHook : BaseHook() {
 
     private const val TAG = "HyperIsland[BleUnlockToast]"
+    private const val PREF_ENABLED = "pref_disable_bluetooth_unlock_toast"
+
+    private fun isEnabled(): Boolean = ConfigManager.getBoolean(PREF_ENABLED, false)
 
     /** SystemUI 资源名后缀；各语言共用同一份资源，因此不依赖文案。 */
     private const val RES_SUFFIX = ":string/miui_keyguard_ble_unlock_succeed_msg"
@@ -74,6 +79,7 @@ object BluetoothUnlockToastHook : BaseHook() {
             .forEach { method ->
                 runCatching {
                     module.profiledHook("BluetoothUnlockToastHook", method).intercept { chain ->
+                        if (!isEnabled()) return@intercept chain.proceed()
                         val result = chain.proceed()
                         runCatching {
                             val context = chain.args.getOrNull(0) as? Context
@@ -114,6 +120,10 @@ object BluetoothUnlockToastHook : BaseHook() {
         return runCatching {
             module.profiledHook("BluetoothUnlockToastHook", show).intercept { chain ->
                 val toast = chain.thisObject
+                if (!isEnabled()) {
+                    if (toast != null) pending.remove(toast)
+                    return@intercept chain.proceed()
+                }
                 if (toast != null && pending.remove(toast)) {
                     log(module) { "suppressed bluetooth unlock toast" }
                     null

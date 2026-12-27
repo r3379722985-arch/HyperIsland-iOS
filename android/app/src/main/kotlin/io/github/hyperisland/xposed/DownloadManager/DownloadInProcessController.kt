@@ -33,6 +33,15 @@ object InProcessController {
     private const val EXTRA_ID        = "dlId"
     private const val EXTRA_NOTIF_ID  = "notifId"
     private const val EXTRA_NOTIF_TAG = "notifTag"
+    private const val EXTRA_TOKEN     = "ctrlToken"
+
+    // 核查结论：receiver 注册在宿主包进程，通知按钮 PendingIntent 也在同一宿主包
+    // 进程创建、由 SystemUI 以创建者身份触发。因此 receiver 用
+    // RECEIVER_NOT_EXPORTED + Intent.setPackage(宿主包名) 即可挡住其他应用；
+    // SecureRandom 256bit 令牌作第二道防线（同 uid/宿主伪造），常数时间比较、
+    // TTL 内可复用（按钮需多次点击），见 DownloadTokenGuard。
+    // 进程重启后旧通知按钮令牌失效，通知重建时自动换新。
+    private val tokenGuard = DownloadTokenGuard()
 
     const val CMD_PAUSE   = "pause"
     const val CMD_RESUME  = "resume"
@@ -150,6 +159,7 @@ object InProcessController {
 
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context, intent: Intent) {
+                if (!tokenGuard.validate(intent.getStringExtra(EXTRA_TOKEN))) return
                 val id = intent.getLongExtra(EXTRA_ID, -1L)
                 val cmd = intent.getStringExtra(EXTRA_CMD)
                 when (cmd) {
@@ -183,7 +193,7 @@ object InProcessController {
 
         val filter = IntentFilter(ACTION)
         if (Build.VERSION.SDK_INT >= 33) {
-            appCtx.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
+            appCtx.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
         } else {
             @Suppress("UnspecifiedRegisterReceiverFlag")
             appCtx.registerReceiver(receiver, filter)
@@ -512,6 +522,8 @@ object InProcessController {
 
     fun dismissIntent(context: Context, notifId: Int, notifTag: String?): PendingIntent {
         val intent = Intent(ACTION).apply {
+            setPackage(context.packageName)
+            putExtra(EXTRA_TOKEN, tokenGuard.token())
             putExtra(EXTRA_CMD, CMD_DISMISS)
             putExtra(EXTRA_NOTIF_ID, notifId)
             if (notifTag != null) putExtra(EXTRA_NOTIF_TAG, notifTag)
@@ -526,6 +538,8 @@ object InProcessController {
 
     private fun makeIntent(context: Context, cmd: String, downloadId: Long, requestCode: Int): PendingIntent {
         val intent = Intent(ACTION).apply {
+            setPackage(context.packageName)
+            putExtra(EXTRA_TOKEN, tokenGuard.token())
             putExtra(EXTRA_CMD, cmd)
             putExtra(EXTRA_ID, downloadId)
         }

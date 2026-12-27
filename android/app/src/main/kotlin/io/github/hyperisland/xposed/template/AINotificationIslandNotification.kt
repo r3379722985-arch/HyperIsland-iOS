@@ -29,16 +29,14 @@ import io.github.hyperisland.xposed.renderer.resolveRenderer
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
-import java.util.concurrent.Executors
-import java.util.concurrent.Future
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.TimeoutException
 
 /**
  * AI 增强版通知超级岛。
- * 将通知信息发送给 AI，由 AI 生成大岛左右文本。若 3 秒内未响应，回退到默认逻辑。
+ * 将通知信息发送给 AI，由 AI 生成大岛左右文本。
  *
- * 消息处理（AI 调用 + [process]）与渲染（[ImageTextWithButtonsRenderer]/[ImageTextWithButtonsWrapRenderer]）分离。
+ * 异步化：[inject] 先用原标题/正文渲染并放行通知，不等 AI；
+ * 摘要在 5 秒内回来再经代发通道更新岛文本。超时/失败/被同 key 新通知取消时
+ * 原通知保持不变，不延迟、不丢失。AI 调用与渲染分离。
  */
 object AINotificationIslandNotification : IslandTemplate {
 
@@ -55,21 +53,13 @@ object AINotificationIslandNotification : IslandTemplate {
     override val defaultFocusContentExpr: String = "${'$'}{subtitle_or_title}"
     override val defaultIslandLeftExpr: String = "${'$'}{title}"
     override val defaultIslandRightExpr: String = "${'$'}{subtitle_or_title}"
-    private val executor = Executors.newCachedThreadPool()
+    private val summaryCoordinator =
+        io.github.hyperisland.xposed.template.AiSummaryCoordinator.create<AiIslandText>()
 
     override fun inject(context: Context, extras: Bundle, data: NotifData) {
-        val aiConfig = loadAiConfig(context)
-        val contentLength = data.title.length + data.subtitle.length
-        val shouldTrigger = aiConfig.triggerCharCount == 0 || contentLength >= aiConfig.triggerCharCount
-        val aiText = if (aiConfig.enabled && aiConfig.url.isNotEmpty() && shouldTrigger) {
-            fetchAiText(aiConfig, data)
-        } else null
-
-        val leftText  = aiText?.left  ?: data.title
-        val rightText = aiText?.right ?: data.subtitle.ifEmpty { data.title }
-
-        log { if (aiText != null) "$TAG: AI text — left=$leftText | right=$rightText"
-            else "$TAG: fallback text — left=$leftText | right=$rightText" }
+        // 先放行：用原标题/正文立即渲染，绝不在通知管线里同步等 AI。
+        val leftText = data.title
+        val rightText = data.subtitle.ifEmpty { data.title }
 
         if (data.focusNotif == "off") {
             if (injectViaDispatcher(context, data, leftText, rightText) && data.islandEnabled) {
@@ -78,16 +68,43 @@ object AINotificationIslandNotification : IslandTemplate {
                     true,
                 )
             }
-            return
+        } else {
+            try {
+                val ctx = process(context, data, leftText, rightText)
+                resolveRenderer(data.renderer).render(context, extras, ctx)
+            } catch (e: Exception) {
+                logError("$TAG: injection error: ${e.message}")
+            }
         }
-        try {
-            val ctx = process(context, data, leftText, rightText)
-            resolveRenderer(data.renderer).render(context, extras, ctx)
-            //ConfigManager.module()?.log("$TAG: injected — title=${data.title} | left=$leftText | right=$rightText | notifId=${data.notifId}")
-        } catch (e: Exception) {
-            logError("$TAG: injection error: ${e.message}")
+
+        // 再异步要摘要：同 key 新通知会取消旧任务；5 秒超时/失败不回调，
+        // 上面已放行的原通知不受任何影响。
+        val aiConfig = loadAiConfig(context)
+        val contentLength = data.title.length + data.subtitle.length
+        val shouldTrigger = aiConfig.triggerCharCount == 0 || contentLength >= aiConfig.triggerCharCount
+        if (!aiConfig.enabled || aiConfig.url.isEmpty() || !shouldTrigger) return
+
+        val appContext = context.applicationContext ?: context
+        val submittedAt = android.os.SystemClock.elapsedRealtime()
+        summaryCoordinator.submit(summaryKey(data), { callAiApi(aiConfig, data) }) { aiText ->
+            // 岛已经按超时消失时不要把摘要更新变成一次复活弹出（持续通知除外）。
+            val elapsedMs = android.os.SystemClock.elapsedRealtime() - submittedAt
+            if (!data.isOngoing && data.islandTimeout > 0 &&
+                elapsedMs >= data.islandTimeout * 1000L
+            ) {
+                log { "$TAG: AI text arrived after island timeout, skipped" }
+                return@submit
+            }
+            log { "$TAG: AI text — left=${aiText.left} | right=${aiText.right}" }
+            // 焦点通知本体已经放行且内容就是原标题/正文，只需更新岛左右文本；
+            // 代发通道与 focusNotif=off 共用同一个岛载体槽位，原地更新。
+            injectViaDispatcher(appContext, data, aiText.left, aiText.right, isUpdate = true)
         }
     }
+
+    /** 同一条通知的更新共用一个 key，旧摘要任务会被新任务取消。 */
+    private fun summaryKey(data: NotifData): String =
+        data.notificationKey ?: "${data.pkg}/${data.channelId}/${data.notifId}"
 
     // ── AI 配置 ────────────────────────────────────────────────────────────────
 
@@ -136,23 +153,7 @@ object AINotificationIslandNotification : IslandTemplate {
     @Volatile
     private var learnedTokenParam: LearnedTokenParam? = null
 
-    // ── AI 调用（带超时） ──────────────────────────────────────────────────────
-
-    private fun fetchAiText(config: AiConfig, data: NotifData): AiIslandText? {
-        val future: Future<AiIslandText?> = executor.submit<AiIslandText?> {
-            callAiApi(config, data)
-        }
-        return try {
-            future.get(config.timeout.toLong(), TimeUnit.SECONDS)
-        } catch (_: TimeoutException) {
-            future.cancel(true)
-            logWarn("$TAG: AI request timed out, falling back")
-            null
-        } catch (e: Exception) {
-            logError("$TAG: AI request error: ${e.message}")
-            null
-        }
-    }
+    // ── AI 调用（异步执行，协调器负责 5 秒超时与同 key 取消） ─────────────────
 
     private fun callAiApi(config: AiConfig, data: NotifData): AiIslandText? {
         val model = config.model.ifEmpty { "gpt-4o-mini" }
@@ -181,8 +182,10 @@ object AINotificationIslandNotification : IslandTemplate {
             setRequestProperty("Content-Type", "application/json")
             setRequestProperty("Accept", "application/json")
             if (config.apiKey.isNotEmpty()) setRequestProperty("Authorization", "Bearer ${config.apiKey}")
-            connectTimeout = config.timeout * 1000
-            readTimeout    = config.timeout * 1000
+            // 总预算 5 秒：连接/读取超时取用户设置与 5 秒的较小值，
+            // 任务被取消后线程也不会长时间挂在 socket 上。
+            connectTimeout = minOf(config.timeout, 5) * 1000
+            readTimeout    = minOf(config.timeout, 5) * 1000
             doOutput       = true
         }
         //log("$TAG: POST ${config.url}")
@@ -314,6 +317,7 @@ $userPrompt
         data: NotifData,
         leftText: String,
         rightText: String,
+        isUpdate: Boolean = false,
     ): Boolean {
         return try {
             val fallbackIcon = Icon.createWithResource(context, android.R.drawable.ic_dialog_info)
@@ -332,7 +336,7 @@ $userPrompt
             resolveRenderer(data.renderer).render(
                 context,
                 renderedExtras,
-                process(context, data, leftText, rightText),
+                process(context, data, leftText, rightText, isUpdate = isUpdate),
             )
             IslandDispatcher.post(
                 context,
@@ -342,8 +346,10 @@ $userPrompt
                     icon             = displayIcon,
                     aodIcon          = FocusCustomizationEngine.resolveAodIcon(context, data, round = false),
                     timeoutSecs      = data.islandTimeout,
-                    firstFloat       = data.firstFloat == "on",
-                    enableFloat      = data.enableFloatMode == "on",
+                    // 摘要更新只换文本，不重新展开打扰用户。
+                    firstFloat       = !isUpdate && data.firstFloat == "on",
+                    enableFloat      = !isUpdate && data.enableFloatMode == "on",
+                    updatable        = isUpdate,
                     showNotification = false,
                     preserveStatusBarSmallIcon = data.statusBarIconMode == "on",
                     contentIntent    = data.contentIntent,
@@ -382,11 +388,20 @@ $userPrompt
         data: NotifData,
         leftText: String  = data.title,
         rightText: String = data.subtitle.ifEmpty { data.title },
+        isUpdate: Boolean = false,
     ): RendererContext {
         val fallbackIcon     = Icon.createWithResource(context, android.R.drawable.ic_dialog_info)
         val islandIcon       = resolveIcon(data, data.iconMode,      fallbackIcon).toRounded(context)
         val focusIcon        = (data.largeIcon ?: data.appIconRaw ?: data.notifIcon ?: fallbackIcon).toRounded(context)
-        val showNotification = data.focusNotif != "off" && data.showNotification != "off"
+        val renderFlags      = io.github.hyperisland.xposed.template.resolveAiNotificationRenderFlags(
+            focusNotif = data.focusNotif,
+            showNotificationPref = data.showNotification,
+            statusBarIconMode = data.statusBarIconMode,
+            firstFloatPref = data.firstFloat,
+            enableFloatPref = data.enableFloatMode,
+            isOngoing = data.isOngoing,
+            isUpdate = isUpdate,
+        )
 
         val safeProgress = data.progress.coerceIn(0, 100)
         val baseVm = IslandViewModel(
@@ -399,12 +414,12 @@ $userPrompt
             focusIcon         = focusIcon,
             circularProgress  = if (data.progress in 0..100) safeProgress else null,
             actions           = data.actions,
-            updatable         = data.isOngoing,
-            showNotification  = showNotification,
-            setFocusProxy     = showNotification,
-            preserveStatusBarSmallIcon = showNotification && data.statusBarIconMode == "on",
-            firstFloat        = data.firstFloat == "on",
-            enableFloat       = data.enableFloatMode == "on",
+            updatable         = renderFlags.updatable,
+            showNotification  = renderFlags.showNotification,
+            setFocusProxy     = renderFlags.setFocusProxy,
+            preserveStatusBarSmallIcon = renderFlags.preserveStatusBarSmallIcon,
+            firstFloat        = renderFlags.firstFloat,
+            enableFloat       = renderFlags.enableFloat,
             timeoutSecs       = data.islandTimeout,
             isOngoing         = data.isOngoing,
             showIslandIcon    = data.showIslandIcon == "on",

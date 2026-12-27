@@ -66,7 +66,9 @@ internal fun DebugToolsPage(
     var showHookManager by remember { mutableStateOf(false) }
     var showPerformance by remember { mutableStateOf(false) }
     var displayedPerformance by remember { mutableStateOf(false) }
-    val showingSubpage = showHookManager || showPerformance
+    var showDiagnostics by remember { mutableStateOf(false) }
+    var displayedDiagnostics by remember { mutableStateOf(false) }
+    val showingSubpage = showHookManager || showPerformance || showDiagnostics
     val hookManagerNavigation = rememberPredictiveNavigationLayerState()
     val predictiveBackMaxTranslation = rememberLongPreference(
         prefs,
@@ -79,7 +81,7 @@ internal fun DebugToolsPage(
         enabled = showingSubpage,
         state = hookManagerNavigation,
         maxTranslationPercent = predictiveBackMaxTranslation.value,
-        onDismiss = { showHookManager = false; showPerformance = false },
+        onDismiss = { showHookManager = false; showPerformance = false; showDiagnostics = false },
     )
 
     BarBlurHost(
@@ -116,7 +118,22 @@ internal fun DebugToolsPage(
                                     title = stringResource(R.string.hook_manager),
                                     icon = null,
                                     enabled = debugMode.value,
-                                    onClick = { displayedPerformance = false; showHookManager = true },
+                                    onClick = { displayedPerformance = false; displayedDiagnostics = false; showHookManager = true },
+                                )
+                            }
+                        }
+                        item {
+                            AppCard(modifier = Modifier.fillMaxWidth()) {
+                                // 诊断自检只读、不依赖调试模式，普通用户报问题时也能打开复制。
+                                SettingsActionWithArrow(
+                                    title = stringResource(R.string.diagnostics_title),
+                                    summary = stringResource(R.string.diagnostics_entry_summary),
+                                    icon = null,
+                                    onClick = {
+                                        displayedPerformance = false
+                                        displayedDiagnostics = true
+                                        showDiagnostics = true
+                                    },
                                 )
                             }
                         }
@@ -137,7 +154,7 @@ internal fun DebugToolsPage(
                                     title = stringResource(R.string.debug_performance),
                                     summary = stringResource(R.string.debug_performance_entry_summary),
                                     enabled = debugMode.value,
-                                    onClick = { displayedPerformance = true; showPerformance = true },
+                                    onClick = { displayedPerformance = true; displayedDiagnostics = false; showPerformance = true },
                                 )
                                 SettingsAction(
                                     title = stringResource(R.string.debug_burn_in_shift),
@@ -171,7 +188,9 @@ internal fun DebugToolsPage(
                 state = hookManagerNavigation,
                 maxTranslationPercent = predictiveBackMaxTranslation.value,
             ) {
-                if (displayedPerformance) {
+                if (displayedDiagnostics) {
+                    DiagnosticsPage(prefs = prefs, onBack = { showDiagnostics = false })
+                } else if (displayedPerformance) {
                     IslandPerformancePage(prefs = prefs, onBack = { showPerformance = false })
                 } else {
                     HookManagerPage(prefs = prefs, onBack = { showHookManager = false })

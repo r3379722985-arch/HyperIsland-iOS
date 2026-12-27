@@ -17,6 +17,7 @@ import android.os.SystemClock
 import android.view.View
 import android.widget.RemoteViews
 import io.github.hyperisland.R
+import io.github.hyperisland.utils.LiquidGlassDefaults
 import io.github.hyperisland.xposed.hook.SystemUI.data.IslandDataManager
 import io.github.hyperisland.xposed.utils.moduleContext
 import io.github.hyperisland.xposed.utils.toRounded
@@ -795,9 +796,11 @@ internal class KeepIslandPanels(
             )
 
         companion object {
+            // 副标题 alpha 下限：黑字 85%、白字 90%。白字 85% 在新默认
+            // tint（#101014/60% 叠白底）上对比度约 4.11:1，90% 约 4.39:1。
             val LIGHT = PanelPalette(
                 primary = Color.argb(230, 0, 0, 0),
-                secondary = Color.argb(166, 0, 0, 0),
+                secondary = Color.argb(LiquidGlassDefaults.SUBTITLE_ALPHA_ON_LIGHT, 0, 0, 0),
                 tertiary = Color.argb(115, 0, 0, 0),
                 cpu = Color.rgb(0, 118, 158),
                 gpu = Color.rgb(168, 82, 0),
@@ -806,7 +809,9 @@ internal class KeepIslandPanels(
             )
             val DARK = PanelPalette(
                 primary = Color.WHITE,
-                secondary = Color.argb(191, 255, 255, 255),
+                secondary = Color.argb(
+                    LiquidGlassDefaults.SUBTITLE_ALPHA_ON_DARK, 255, 255, 255,
+                ),
                 tertiary = Color.argb(143, 255, 255, 255),
                 cpu = Color.rgb(114, 214, 255),
                 gpu = Color.rgb(255, 184, 107),
@@ -820,13 +825,19 @@ internal class KeepIslandPanels(
                 return if (useLightForeground) {
                     DARK.copy(
                         primary = primary,
-                        secondary = withAlpha(primary, 191),
+                        secondary = withAlpha(
+                            primary,
+                            LiquidGlassDefaults.SUBTITLE_ALPHA_ON_DARK,
+                        ),
                         tertiary = withAlpha(primary, 143),
                     )
                 } else {
                     LIGHT.copy(
                         primary = primary,
-                        secondary = withAlpha(primary, 166),
+                        secondary = withAlpha(
+                            primary,
+                            LiquidGlassDefaults.SUBTITLE_ALPHA_ON_LIGHT,
+                        ),
                         tertiary = withAlpha(primary, 115),
                     )
                 }

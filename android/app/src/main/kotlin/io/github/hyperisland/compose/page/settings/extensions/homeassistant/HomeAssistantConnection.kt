@@ -9,6 +9,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import io.github.hyperisland.homeassistant.HaCertChallenge
+import io.github.hyperisland.homeassistant.HaCertPin
 import io.github.hyperisland.homeassistant.HaEntity
 import io.github.hyperisland.homeassistant.HaSession
 import io.github.hyperisland.homeassistant.HaStatus
@@ -45,30 +47,50 @@ internal class HomeAssistantConnection {
     var diagnostics by mutableStateOf<String?>(null)
         private set
 
+    /** TLS 证书待确认（首次自签/指纹变更/过期）；页面弹窗处理，确认前令牌未发送。 */
+    var certChallenge by mutableStateOf<HaCertChallenge?>(null)
+        private set
+
     private val handler = Handler(Looper.getMainLooper())
     private var session: HaSession? = null
     private var enabled = false
     private var url = ""
     private var token = ""
+    private var certPinRaw = ""
     private var signature = SIGNATURE_NONE
     private var uiUpdatesSuspended = false
     private val pendingStateUpdates = LinkedHashMap<String, HaEntity>()
     private var stateUpdatePosted = false
 
     /** 幂等：参数没变则什么都不做，避免每次重组都重连。 */
-    fun sync(enabled: Boolean, url: String, token: String, force: Boolean = false) {
-        val next = if (enabled) "$url|$token" else SIGNATURE_NONE
+    fun sync(
+        enabled: Boolean,
+        url: String,
+        token: String,
+        certPinRaw: String = this.certPinRaw,
+        force: Boolean = false,
+    ) {
+        val next = if (enabled) "$url|$token|$certPinRaw" else SIGNATURE_NONE
         if (!force && next == signature) return
         signature = next
         this.enabled = enabled
         this.url = url
         this.token = token
+        this.certPinRaw = certPinRaw
         restart()
     }
 
+    /** 用户处理完证书弹窗后清掉挑战状态（确认时页面会带新指纹重连）。 */
+    fun clearCertChallenge() {
+        certChallenge = null
+    }
+
     /** 手动重连：带上当前草稿值强制重建，不依赖上游状态是否已经刷新。 */
-    fun reconnect(url: String = this.url, token: String = this.token) =
-        sync(enabled, url, token, force = true)
+    fun reconnect(
+        url: String = this.url,
+        token: String = this.token,
+        certPinRaw: String = this.certPinRaw,
+    ) = sync(enabled, url, token, certPinRaw, force = true)
 
     fun shutdown() {
         session?.stop()
@@ -80,6 +102,7 @@ internal class HomeAssistantConnection {
         }
         entities = emptyList()
         diagnostics = null
+        certChallenge = null
     }
 
     /** BottomSheet 编辑期间冻结实体列表，避免后台 HA 事件不断触发整页重组。 */
@@ -96,6 +119,7 @@ internal class HomeAssistantConnection {
         entities = emptyList()
         detail = null
         diagnostics = null
+        certChallenge = null
         when {
             !enabled -> status = HaUiStatus.Disabled
             url.isBlank() || token.isBlank() -> status = HaUiStatus.Unconfigured
@@ -125,7 +149,11 @@ internal class HomeAssistantConnection {
                     override fun onServerMessage(summary: String) = post {
                         diagnostics = summary
                     }
-                })
+
+                    override fun onCertChallenge(challenge: HaCertChallenge) = post {
+                        certChallenge = challenge
+                    }
+                }, certPin = HaCertPin.parse(certPinRaw))
                 session = created
                 created.start()
             }
@@ -197,9 +225,12 @@ internal fun rememberHomeAssistantConnection(
     enabled: Boolean,
     url: String,
     token: String,
+    certPinRaw: String = "",
 ): HomeAssistantConnection {
     val connection = remember { HomeAssistantConnection() }
-    LaunchedEffect(enabled, url, token) { connection.sync(enabled, url, token) }
+    LaunchedEffect(enabled, url, token, certPinRaw) {
+        connection.sync(enabled, url, token, certPinRaw)
+    }
     DisposableEffect(Unit) {
         onDispose { connection.shutdown() }
     }

@@ -27,11 +27,17 @@ object StatusBarScrollToTopHook : BaseHook() {
 
     override fun getTag() = TAG
 
-    override fun onInit(module: XposedModule, param: PackageLoadedParam) {
-        val mode = StatusBarScrollToTopMode.fromStoredValue(
-            ConfigManager.getString(StatusBarScrollToTopMode.KEY, StatusBarScrollToTopMode.SYSTEM.storedValue),
+    /** 当前模式每次回调现读：lazy 安装只装一次，改回 SYSTEM 后立即恢复原生行为。 */
+    private fun currentMode(): StatusBarScrollToTopMode =
+        StatusBarScrollToTopMode.fromStoredValue(
+            ConfigManager.getString(
+                StatusBarScrollToTopMode.KEY,
+                StatusBarScrollToTopMode.SYSTEM.storedValue,
+            ),
         )
-        if (mode == StatusBarScrollToTopMode.SYSTEM) return
+
+    override fun onInit(module: XposedModule, param: PackageLoadedParam) {
+        if (currentMode() == StatusBarScrollToTopMode.SYSTEM) return
 
         val loader = param.defaultClassLoader
         val listener = sequenceOf("statusbar.gesture", "shade").firstNotNullOfOrNull { packageName ->
@@ -46,15 +52,17 @@ object StatusBarScrollToTopHook : BaseHook() {
         val doubleTap = listener.getDeclaredMethod("onDoubleTapEvent", MotionEvent::class.java)
         val handles = mutableListOf<HookHandle>()
         try {
-            if (mode == StatusBarScrollToTopMode.LONG_PRESS) {
-                val longPress = listener.getDeclaredMethod("onLongPress", MotionEvent::class.java)
-                val detectorField = listener.getDeclaredField("this\$0").apply { isAccessible = true }
-                val clickToolField = detectorField.type.getDeclaredField("clickTool").apply { isAccessible = true }
-                val scrollToTop = clickToolField.type
-                    .getDeclaredMethod("invokeInputManager", Boolean::class.javaPrimitiveType!!)
-                    .apply { isAccessible = true }
-                handles += module.profiledHook(TAG, longPress).intercept { chain ->
-                    val result = chain.proceed()
+            // 三个回调都装：模式运行期可切换，回调首行按当前模式决定放行还是拦截。
+            // 此前只按安装时的模式装/捕获，改回 SYSTEM 后单击仍被吞、长按仍触发。
+            val longPress = listener.getDeclaredMethod("onLongPress", MotionEvent::class.java)
+            val detectorField = listener.getDeclaredField("this\$0").apply { isAccessible = true }
+            val clickToolField = detectorField.type.getDeclaredField("clickTool").apply { isAccessible = true }
+            val scrollToTop = clickToolField.type
+                .getDeclaredMethod("invokeInputManager", Boolean::class.javaPrimitiveType!!)
+                .apply { isAccessible = true }
+            handles += module.profiledHook(TAG, longPress).intercept { chain ->
+                val result = chain.proceed()
+                if (currentMode() == StatusBarScrollToTopMode.LONG_PRESS) {
                     runCatching {
                         val detector = detectorField.get(chain.thisObject)
                         val clickTool = clickToolField.get(detector)
@@ -62,12 +70,16 @@ object StatusBarScrollToTopHook : BaseHook() {
                     }.onFailure { error ->
                         logFailureOnce(module, "longPress") { "Native scroll-to-top call failed: ${error.message}" }
                     }
-                    result
                 }
+                result
             }
 
-            handles += module.profiledHook(TAG, singleTap).intercept { true }
+            handles += module.profiledHook(TAG, singleTap).intercept { chain ->
+                if (currentMode() == StatusBarScrollToTopMode.SYSTEM) chain.proceed() else true
+            }
             handles += module.profiledHook(TAG, doubleTap).intercept { chain ->
+                val mode = currentMode()
+                if (mode == StatusBarScrollToTopMode.SYSTEM) return@intercept chain.proceed()
                 val event = chain.args[0] as MotionEvent
                 // The detector delivers several events for one double tap. Run on the second release.
                 if (mode == StatusBarScrollToTopMode.DOUBLE_TAP && event.actionMasked == MotionEvent.ACTION_UP) {

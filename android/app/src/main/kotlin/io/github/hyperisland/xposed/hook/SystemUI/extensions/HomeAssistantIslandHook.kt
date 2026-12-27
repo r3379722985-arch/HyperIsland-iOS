@@ -10,6 +10,7 @@ import android.graphics.drawable.Icon
 import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Build
+import io.github.hyperisland.homeassistant.HaCertPin
 import io.github.hyperisland.homeassistant.HaEntity
 import io.github.hyperisland.homeassistant.HomeAssistantIconResolver
 import io.github.hyperisland.homeassistant.HaSession
@@ -60,6 +61,7 @@ object HomeAssistantIslandHook : BaseHook() {
     @Volatile private var runtimeEnabled = false
     @Volatile private var runtimeUrl = ""
     @Volatile private var runtimeToken = ""
+    @Volatile private var runtimeCertPin: HaCertPin? = null
     @Volatile private var runtimeSubscriptions: List<HaSubscription> = emptyList()
 
     /**
@@ -117,6 +119,7 @@ object HomeAssistantIslandHook : BaseHook() {
     private val panelImages = HomeAssistantPanelImages(
         serverUrl = { runtimeUrl },
         tokenProvider = { runtimeToken },
+        certPinProvider = { runtimeCertPin },
         isSubscriptionShowing = ::isSubscriptionShowing,
         onImageReady = ::onPanelImageReady,
         moduleProvider = { moduleRef },
@@ -207,6 +210,9 @@ object HomeAssistantIslandHook : BaseHook() {
             )
             intent.getStringExtra(HomeAssistantContract.EXTRA_URL)?.let { runtimeUrl = it }
             intent.getStringExtra(HomeAssistantContract.EXTRA_TOKEN)?.let { runtimeToken = it }
+            intent.getStringExtra(HomeAssistantContract.EXTRA_CERT_PIN)?.let {
+                runtimeCertPin = HaCertPin.parse(it)
+            }
             intent.getStringExtra(HomeAssistantContract.EXTRA_SUBSCRIPTIONS)?.let {
                 runtimeSubscriptions = HaSubscription.parseList(it)
             }
@@ -310,6 +316,9 @@ object HomeAssistantIslandHook : BaseHook() {
         runtimeEnabled = ConfigManager.getBoolean(HomeAssistantContract.PREF_ENABLED, false)
         runtimeUrl = ConfigManager.getString(HomeAssistantContract.PREF_URL, "").trim()
         runtimeToken = ConfigManager.getString(HomeAssistantContract.PREF_TOKEN, "").trim()
+        runtimeCertPin = HaCertPin.parse(
+            ConfigManager.getString(HomeAssistantContract.PREF_CERT_PIN, ""),
+        )
         runtimeSubscriptions = HaSubscription.parseList(
             ConfigManager.getString(HomeAssistantContract.PREF_SUBSCRIPTIONS, ""),
         )
@@ -365,7 +374,7 @@ object HomeAssistantIslandHook : BaseHook() {
             log(it) { "starting session ($reason): ${subscriptions.size} subscription(s) → $url" }
         }
         val watchedEntityIds = subscriptions.flatMap { it.dataEntityIds }.toSet()
-        val created = HaSession(url, token, sessionListener, watchedEntityIds)
+        val created = HaSession(url, token, sessionListener, watchedEntityIds, runtimeCertPin)
         session = created
         created.start()
     }

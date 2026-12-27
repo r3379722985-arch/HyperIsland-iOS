@@ -1,11 +1,18 @@
 package io.github.hyperisland.xposed
 
 import io.github.hyperisland.data.ConfigStorageSchema
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.SharedPreferences
 import io.github.hyperisland.data.RemotePrefsRouting
 import io.github.libxposed.api.XposedModule
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReferenceArray
 
 /**
@@ -21,6 +28,18 @@ object ConfigManager {
     @Volatile private var module: XposedModule? = null
 
     private val shardPrefs = AtomicReferenceArray<SharedPreferences>(RemotePrefsRouting.SHARD_COUNT)
+
+    /** 分片加载失败的退避记录，避免每次读配置都去撞一次 Binder。 */
+    private val shardFailureAt = LongArray(RemotePrefsRouting.SHARD_COUNT)
+    private val shardFailureCount = IntArray(RemotePrefsRouting.SHARD_COUNT)
+
+    @Volatile private var initAttempt = 0
+    @Volatile private var permanentFailure = false
+    @Volatile private var unlockReceiverRegistered = false
+    private var retryFuture: ScheduledFuture<*>? = null
+    private val retryExecutor = Executors.newSingleThreadScheduledExecutor { runnable ->
+        Thread(runnable, "HyperIsland-ConfigRetry").apply { isDaemon = true }
+    }
     private val appConfigCache = ConcurrentHashMap<String, CachedAppConfig>()
 
     @Volatile private var appPackagesCache = AppPackagesCache("", emptyList())
@@ -37,26 +56,135 @@ object ConfigManager {
 
     /**
      * 初始化：直接通过 [XposedModule.getRemotePreferences] 同步获取远程 SharedPreferences。
-     * 幂等，多次调用只执行一次。
+     * 成功后幂等；失败（框架服务未就绪、Direct Boot 期间 CE 存储未解锁等）按
+     * [ConfigRetryPolicy] 指数退避重试，USER_UNLOCKED 时也会立即重载。
+     * 此前失败即永久标记已初始化，进程不重启就永远读不到配置。
      */
     @Synchronized
     fun init(module: XposedModule) {
-        if (initialized) return
-        try {
+        this.module = module
+        if (initialized || permanentFailure) return
+        // 已有退避重试在排队时不重复尝试（启动期每个 Hook 都会调 init）。
+        if (retryFuture?.isDone == false) return
+        if (tryLoadCoreLocked(module)) {
+            initAttempt = 0
+            retryFuture?.cancel(false)
+            retryFuture = null
+            notifyListeners()
+        } else if (!permanentFailure) {
+            scheduleRetryLocked(module)
+        }
+    }
+
+    /** 尝试加载 core 组；调用方须持有 this 锁。成功返回 true。 */
+    private fun tryLoadCoreLocked(module: XposedModule): Boolean {
+        return try {
             val p = module.getRemotePreferences(RemotePrefsRouting.CORE_NAME)
             p.registerOnSharedPreferenceChangeListener(prefsListener)
             corePrefs = p
-            this.module = module
             initialized = true
             keyedChangeListeners.keys.forEach { prefsForKey(it.removePrefix(RemotePrefsRouting.KEY_PREFIX)) }
             module.log { "$TAG: remote prefs '${RemotePrefsRouting.CORE_NAME}' loaded" }
-            notifyListeners()
+            true
         } catch (e: UnsupportedOperationException) {
+            // 内嵌框架没有 RemotePreferences，重试也不会变好。
             module.logWarn("$TAG: init failed: embedded framework, remote prefs unavailable")
-            initialized = true
+            permanentFailure = true
+            false
         } catch (e: Throwable) {
-            module.logError("$TAG: init failed: ${e.message}")
-            initialized = true
+            module.logError("$TAG: init failed (attempt $initAttempt): ${e.message}")
+            false
+        }
+    }
+
+    private fun scheduleRetryLocked(module: XposedModule) {
+        if (!ConfigRetryPolicy.shouldRetry(initAttempt)) {
+            module.logWarn("$TAG: init retries exhausted, waiting for USER_UNLOCKED")
+            return
+        }
+        if (retryFuture?.isDone == false) return
+        val delay = ConfigRetryPolicy.delayMs(initAttempt)
+        initAttempt++
+        retryFuture = retryExecutor.schedule(
+            {
+                synchronized(this) {
+                    retryFuture = null
+                    if (!initialized && !permanentFailure) {
+                        if (tryLoadCoreLocked(module)) {
+                            initAttempt = 0
+                            notifyListeners()
+                        } else if (!permanentFailure) {
+                            scheduleRetryLocked(module)
+                        }
+                    }
+                }
+            },
+            delay,
+            TimeUnit.MILLISECONDS,
+        )
+    }
+
+    /**
+     * 注册 USER_UNLOCKED 监听（幂等）：解锁后 CE 存储可用，
+     * 立即重载 core 与分片并通知监听者，覆盖 Direct Boot 期间读到空配置的情况。
+     * ACTION_USER_UNLOCKED 只发给动态注册的接收器。
+     */
+    fun registerUserUnlockedReceiver(context: Context) {
+        synchronized(this) {
+            if (unlockReceiverRegistered) return
+            unlockReceiverRegistered = true
+        }
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                if (intent.action == Intent.ACTION_USER_UNLOCKED) reloadAfterUnlock()
+            }
+        }
+        runCatching {
+            val appContext = context.applicationContext ?: context
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                appContext.registerReceiver(
+                    receiver,
+                    IntentFilter(Intent.ACTION_USER_UNLOCKED),
+                    Context.RECEIVER_NOT_EXPORTED,
+                )
+            } else {
+                @Suppress("UnspecifiedRegisterReceiverFlag")
+                appContext.registerReceiver(receiver, IntentFilter(Intent.ACTION_USER_UNLOCKED))
+            }
+        }.onFailure {
+            synchronized(this) { unlockReceiverRegistered = false }
+            module?.logWarn("$TAG: USER_UNLOCKED receiver failed: ${it.message}")
+        }
+    }
+
+    /** 解锁后重载：清掉可能为空的分片缓存，重新拉 core，并通知全部监听者。 */
+    @Synchronized
+    fun reloadAfterUnlock() {
+        val m = module ?: return
+        if (permanentFailure) return
+        retryFuture?.cancel(false)
+        retryFuture = null
+        initAttempt = 0
+        for (index in 0 until RemotePrefsRouting.SHARD_COUNT) {
+            shardPrefs.set(index, null)
+            shardFailureAt[index] = 0L
+            shardFailureCount[index] = 0
+        }
+        appConfigCache.clear()
+        appPackagesCache = AppPackagesCache("", emptyList())
+        val oldCore = corePrefs
+        initialized = false
+        corePrefs = null
+        if (tryLoadCoreLocked(m)) {
+            if (oldCore != null && oldCore !== corePrefs) {
+                runCatching { oldCore.unregisterOnSharedPreferenceChangeListener(prefsListener) }
+            }
+            notifyListeners()
+        } else {
+            // 重载失败先恢复旧 core，避免配置从「可能过期」变成「完全没有」。
+            corePrefs = oldCore
+            initialized = oldCore != null
+            if (!permanentFailure) scheduleRetryLocked(m)
         }
     }
 
@@ -296,14 +424,26 @@ object ConfigManager {
         shardPrefs.get(index)?.let { return it }
         val m = module ?: return null
         return synchronized(this) {
-            shardPrefs.get(index) ?: try {
+            shardPrefs.get(index)?.let { return@synchronized it }
+            // 失败退避：退避窗口内直接返回 null（读默认值），不反复撞 Binder。
+            val failures = shardFailureCount[index]
+            if (failures > 0 && ConfigRetryPolicy.shouldRetry(failures - 1)) {
+                val waitUntil = shardFailureAt[index] +
+                    ConfigRetryPolicy.delayMs(failures - 1)
+                if (System.currentTimeMillis() < waitUntil) return@synchronized null
+            }
+            try {
                 val name = RemotePrefsRouting.shardName(index)
                 m.getRemotePreferences(name).also { prefs ->
                     prefs.registerOnSharedPreferenceChangeListener(prefsListener)
                     shardPrefs.set(index, prefs)
+                    shardFailureCount[index] = 0
+                    shardFailureAt[index] = 0L
                     m.log { "$TAG: remote prefs '$name' loaded" }
                 }
             } catch (e: Throwable) {
+                shardFailureCount[index] = failures + 1
+                shardFailureAt[index] = System.currentTimeMillis()
                 m.logError("$TAG: shard $index load failed: ${e.message}")
                 null
             }

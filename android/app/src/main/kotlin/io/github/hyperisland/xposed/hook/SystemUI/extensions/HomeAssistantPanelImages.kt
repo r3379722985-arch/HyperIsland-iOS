@@ -2,7 +2,9 @@ package io.github.hyperisland.xposed.hook.SystemUI.extensions
 
 import android.graphics.drawable.Icon
 import android.graphics.Bitmap
+import io.github.hyperisland.homeassistant.HaCertPin
 import io.github.hyperisland.homeassistant.HaEntity
+import io.github.hyperisland.homeassistant.HaTlsGate
 import io.github.hyperisland.homeassistant.HaSubscription
 import io.github.libxposed.api.XposedModule
 import java.util.concurrent.ConcurrentHashMap
@@ -10,6 +12,7 @@ import java.util.concurrent.ConcurrentHashMap
 internal class HomeAssistantPanelImages(
     private val serverUrl: () -> String,
     private val tokenProvider: () -> String,
+    private val certPinProvider: () -> HaCertPin? = { null },
     private val isSubscriptionShowing: (HaSubscription) -> Boolean,
     private val onImageReady: (String) -> Unit,
     private val moduleProvider: () -> XposedModule?,
@@ -133,9 +136,12 @@ internal class HomeAssistantPanelImages(
         return url.substring(0, schemeEnd + 3) + if (slash < 0) body else body.substring(0, slash)
     }
 
-    /** http ↔ https 互换，用于主地址连接层面失败时的兜底重试。 */
+    /**
+     * 只允许 http → https 升级重试。
+     * 此前 https 失败还会降级 http 重试，等于把 Bearer 令牌明文再发一遍，
+     * TLS 校验做得再严也会被这条降级路径绕过，因此去掉。
+     */
     private fun alternateSchemeUrl(url: String): String? = when {
-        url.startsWith("https://") -> "http://" + url.removePrefix("https://")
         url.startsWith("http://") -> "https://" + url.removePrefix("http://")
         else -> null
     }
@@ -214,10 +220,16 @@ internal class HomeAssistantPanelImages(
     /** 单次请求：HTTP 报错返回 null，网络 / TLS 失败直接抛出交给调用方决定是否换协议。 */
     private fun fetchEntityImageBytes(url: String, token: String): ByteArray? {
         val raw = java.net.URL(url).openConnection()
-        // 与 WS 客户端保持一致：WS 走裸 SSLSocket，JSSE 默认不做主机名校验。
-        // 这里同样只校验证书链、不校验主机名，否则会出现「订阅连得上、图标却握手失败」的割裂。
+        // 与 WS 客户端同一套校验：系统链 + 主机名，失败时只认用户确认过的指纹。
+        // hostnameVerifier 在发送请求（含 Authorization 头）之前被调用，
+        // 返回 false 即断开，令牌不会发给未通过校验的服务器。
         (raw as? javax.net.ssl.HttpsURLConnection)?.let { https ->
-            https.hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true }
+            val gate = HaTlsGate(certPinProvider())
+            https.sslSocketFactory = gate.socketFactory()
+            https.hostnameVerifier = javax.net.ssl.HostnameVerifier { host, session ->
+                val port = if (https.url.port > 0) https.url.port else https.url.defaultPort
+                gate.isAccepted(gate.verify(host, port, session))
+            }
         }
         val connection = (raw as java.net.HttpURLConnection).apply {
             connectTimeout = ENTITY_IMAGE_TIMEOUT_MS

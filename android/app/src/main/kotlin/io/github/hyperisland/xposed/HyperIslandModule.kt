@@ -96,6 +96,7 @@ class HyperIslandModule : XposedModule() {
 
     override fun onPackageLoaded(param: PackageLoadedParam) {
         initializeConfigManager()
+        registerConfigUnlockReceiver(param)
         log { "onPackageLoaded: pkg=${param.packageName}" }
         
         when (param.packageName) {
@@ -342,4 +343,33 @@ class HyperIslandModule : XposedModule() {
             configManagerInitialized = true
         }
     }
+
+    /**
+     * USER_UNLOCKED 后重载配置。onPackageLoaded 时 Application 可能还没建好：
+     * 先试 currentApplication，拿不到就挂 Application.onCreate 补注册（只挂一次）。
+     */
+    private fun registerConfigUnlockReceiver(param: PackageLoadedParam) {
+        currentSystemUiApplication()?.let { app ->
+            ConfigManager.registerUserUnlockedReceiver(app)
+            return
+        }
+        if (!unlockReceiverHookInstalled.compareAndSet(false, true)) return
+        runCatching {
+            val method = param.defaultClassLoader
+                .loadClass("android.app.Application")
+                .getDeclaredMethod("onCreate")
+            hook(method).intercept { chain ->
+                val result = chain.proceed()
+                (chain.thisObject as? Application)?.let { app ->
+                    ConfigManager.registerUserUnlockedReceiver(app)
+                }
+                result
+            }
+        }.onFailure {
+            unlockReceiverHookInstalled.set(false)
+            logWarn("ConfigManager USER_UNLOCKED hook failed: ${it.message}")
+        }
+    }
+
+    private val unlockReceiverHookInstalled = AtomicBoolean(false)
 }

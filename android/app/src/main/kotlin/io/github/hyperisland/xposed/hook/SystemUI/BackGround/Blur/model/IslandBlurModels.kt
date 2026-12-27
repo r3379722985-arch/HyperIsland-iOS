@@ -1,6 +1,7 @@
 package io.github.hyperisland.xposed.hook.SystemUI.BackGround.Blur.model
 
 import android.graphics.Color
+import io.github.hyperisland.utils.LiquidGlassDefaults
 import io.github.hyperisland.xposed.hook.SystemUI.SoftGlass.SoftGlassConfig
 
 internal enum class IslandType { SMALL, BIG, EXPAND }
@@ -55,7 +56,15 @@ internal data class MaterialConfig(
         blendColor,
     )
 
-    fun softFallback() = BlurConfig(true, blur, blendColor)
+    /**
+     * 柔光玻璃不可用（OS3 / 原生渲染失败）时的高斯兜底：底色 alpha
+     * 至少 85%，浅色 tint 换深色，保证白字可读（见 LiquidGlassDefaults）。
+     */
+    fun softFallback() = BlurConfig(
+        true,
+        blur,
+        LiquidGlassDefaults.fallbackBlendColor(blendColor),
+    )
 
     companion object {
         fun default() = MaterialConfig(

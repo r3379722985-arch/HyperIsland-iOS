@@ -40,7 +40,27 @@ object FaceUnlockFocusController {
     private const val TERMINAL_CANCEL_DELAY_MS = 1_200L
     private const val STATIC_SUCCESS_POST_DELAY_MS = 1_150L
     private const val SCREEN_ON_RECONCILE_DELAY_MS = 250L
+    private const val PREF_ENABLED = "pref_face_unlock_island"
     private const val PREF_FIRST_FLOAT = "pref_face_unlock_island_first_float"
+
+    /**
+     * lazy 安装只装一次；关掉开关后各入口首行查开关，不再投递人脸岛。
+     * 已投递的通知顺手取消，避免关开关后还挂在岛上。
+     */
+    private fun isEnabled(): Boolean = ConfigManager.getBoolean(PREF_ENABLED, false)
+
+    private fun gateDisabled(context: Context): Boolean {
+        if (isEnabled()) return false
+        runOnMain {
+            synchronized(stateLock) {
+                cancelTerminalRemoval()
+                animationGeneration++
+                currentState = FaceState.STOPPED
+                cancelNotification(context.applicationContext ?: context)
+            }
+        }
+        return true
+    }
     private const val PREF_ANIMATION_STYLE = "pref_face_unlock_island_animation_style"
     private const val PREF_KEEP_UNTIL_KEYGUARD_HIDDEN =
         "pref_face_unlock_island_keep_until_keyguard_hidden"
@@ -83,6 +103,7 @@ object FaceUnlockFocusController {
     @Volatile private var cachedModuleContext: Context? = null
 
     fun onFaceState(context: Context, state: FaceState) {
+        if (gateDisabled(context)) return
         val appContext = context.applicationContext ?: context
         val updateState = Runnable {
             synchronized(stateLock) {
@@ -199,6 +220,7 @@ object FaceUnlockFocusController {
     }
 
     fun onFaceAuthenticationActivity(context: Context) {
+        if (gateDisabled(context)) return
         if (!usesLockAnimation()) {
             reconcileLockedCycle(context)
         }
@@ -206,10 +228,12 @@ object FaceUnlockFocusController {
     }
 
     fun onFaceRunningStopped(context: Context) {
+        if (gateDisabled(context)) return
         onFaceState(context, FaceState.STOPPED)
     }
 
     fun onKeyguardLocked(context: Context) {
+        if (gateDisabled(context)) return
         val appContext = context.applicationContext ?: context
         runOnMain {
             synchronized(stateLock) {
@@ -242,6 +266,7 @@ object FaceUnlockFocusController {
     }
 
     fun onKeyguardGoingAway(context: Context) {
+        if (gateDisabled(context)) return
         val appContext = context.applicationContext ?: context
         runOnMain {
             synchronized(stateLock) {
@@ -299,6 +324,7 @@ object FaceUnlockFocusController {
             context.getSystemService(PowerManager::class.java)?.isInteractive == true
 
     fun onScreenOff(context: Context) {
+        if (gateDisabled(context)) return
         val appContext = context.applicationContext ?: context
         runOnMain {
             synchronized(stateLock) {
@@ -311,6 +337,7 @@ object FaceUnlockFocusController {
     }
 
     fun onScreenOn(context: Context) {
+        if (gateDisabled(context)) return
         val appContext = context.applicationContext ?: context
         runOnMain {
             val generation = synchronized(stateLock) {
@@ -353,6 +380,7 @@ object FaceUnlockFocusController {
     }
 
     fun onKeyguardHidden(context: Context) {
+        if (gateDisabled(context)) return
         val appContext = context.applicationContext ?: context
         runOnMain {
             var needsFallback = false
@@ -821,6 +849,7 @@ object FaceUnlockFocusController {
             ConfigManager.getBoolean(PREF_KEEP_UNTIL_KEYGUARD_HIDDEN, false)
 
     internal fun shouldHoldFaceSuccess(sbn: StatusBarNotification): Boolean =
+        isEnabled() &&
         sbn.id == NOTIFICATION_ID && activeFaceSuccessToken != 0L &&
             !sbn.notification.extras.getBoolean("miui.island.firstFloat", true) &&
             sbn.notification.extras.getLong(EXTRA_FACE_SUCCESS_TOKEN) == activeFaceSuccessToken &&

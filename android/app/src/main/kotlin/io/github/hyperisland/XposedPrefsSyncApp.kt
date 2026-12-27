@@ -6,6 +6,7 @@ import android.content.SharedPreferences
 import android.os.ParcelFileDescriptor
 import android.util.Log
 import io.github.hyperisland.compose.data.FlutterPrefsRepository
+import io.github.hyperisland.compose.data.LiquidGlassMigration
 import io.github.hyperisland.data.RemotePrefsRouting
 import io.github.hyperisland.pet.CatDenSettings
 import io.github.hyperisland.pet.PetIslandNotification
@@ -62,6 +63,12 @@ class XposedPrefsSyncApp : Application(), XposedServiceHelper.OnServiceListener 
         )
         XposedServiceHelper.registerListener(this)
         configPrefs.registerOnSharedPreferenceChangeListener(configPrefsListener)
+        // 液态玻璃旧默认迁移：只在主进程跑一次（版本键标记，commit 失败下次重试），
+        // 写入经上面的监听器同步到 Hook 进程；失败不能挡住启动。
+        if (Application.getProcessName() == packageName) {
+            runCatching { LiquidGlassMigration.migrateIfNeeded(this) }
+                .onFailure { Log.w(TAG, "Liquid glass migration failed", it) }
+        }
         if (Application.getProcessName() == packageName &&
             FlutterPrefsRepository(this).getString(CatDenSettings.DISPLAY_MODE) == CatDenSettings.SEPARATE
         ) {
@@ -356,10 +363,16 @@ class XposedPrefsSyncApp : Application(), XposedServiceHelper.OnServiceListener 
     private fun shouldSyncKey(key: String): Boolean {
         if (!key.startsWith(RemotePrefsRouting.KEY_PREFIX)) return false
         val rawKey = key.removePrefix(RemotePrefsRouting.KEY_PREFIX)
+        // HA 证书指纹单点放行：键名不用 pref_ 前缀是为了挡住预设/备份写入，
+        // 但 SystemUI 里的 HA Hook 需要读到它。
+        if (rawKey == io.github.hyperisland.homeassistant.HomeAssistantContract.PREF_CERT_PIN) {
+            return true
+        }
         if (!rawKey.startsWith("pref_")) return false
         return rawKey != "pref_onboarding_completed" &&
             rawKey != "pref_config_app_version" &&
-            rawKey != "pref_config_schema_version"
+            rawKey != "pref_config_schema_version" &&
+            rawKey != LiquidGlassMigration.VERSION_KEY
     }
 
     private fun remotePrefsNameForKey(key: String): String =

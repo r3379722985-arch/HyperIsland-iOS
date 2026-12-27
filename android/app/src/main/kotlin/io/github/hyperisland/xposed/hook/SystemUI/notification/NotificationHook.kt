@@ -170,8 +170,8 @@ object GenericProgressHook : BaseHook() {
         cachedTemplates.clear()
         cachedChannelSettings.clear()
         lastProgressCache.clear()
-        trackedForCancel.clear()
-        NotificationCountTracker.clear()
+        // trackedForCancel / 通知计数是运行时状态而非配置缓存：任意配置变化
+        // （如拖滑杆）都清掉会让已上岛的代理通知失去取消追踪、计数归零，故保留。
         cachedMediaEnabled.clear()
     }
 

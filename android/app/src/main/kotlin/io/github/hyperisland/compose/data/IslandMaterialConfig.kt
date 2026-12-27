@@ -131,14 +131,23 @@ internal data class IslandMaterialConfig(
         }.getOrDefault(IslandMaterialConfig())
 
         /**
-         * 某个类型**首次**被选中时的起始参数，沿用历史切换行为：
-         * 柔光给纯默认；高斯 / 高光 / 液体给一组立刻可见的模糊底色；默认类型不带自定义参数。
+         * 某个类型**首次**被选中时的起始参数：
+         * 柔光给液态玻璃新默认（深色 tint 60%、模糊 24、softDarker 18，
+         * 白字在亮背景下对比度约 4.97:1）；高斯 / 高光 / 液体给一组立刻
+         * 可见的深色模糊底色；默认类型不带自定义参数。
          *
          * 已有记忆槽时不走这里（见 [MaterialDraftStore]），只有从没调过该材质才用种子值。
          */
         fun seed(type: IslandMaterialType): IslandMaterialConfig = when (type) {
-            IslandMaterialType.Default, IslandMaterialType.SoftGlass -> IslandMaterialConfig(type = type)
-            else -> IslandMaterialConfig(type = type, blur = 80, blendColor = "#FFFFFF", blendOpacity = 13)
+            IslandMaterialType.Default -> IslandMaterialConfig(type = type)
+            IslandMaterialType.SoftGlass -> IslandMaterialConfig(
+                type = type,
+                blur = 24,
+                softDarker = 18.0,
+                blendColor = "#101014",
+                blendOpacity = 60,
+            )
+            else -> IslandMaterialConfig(type = type, blur = 80, blendColor = "#141418", blendOpacity = 60)
         }
     }
 }
