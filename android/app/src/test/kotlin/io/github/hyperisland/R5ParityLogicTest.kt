@@ -7,6 +7,7 @@ import io.github.hyperisland.utils.DuoBatteryRingCache
 import io.github.hyperisland.utils.DuoIslandBatteryPolicy
 import io.github.hyperisland.xposed.hook.SystemUI.BackGround.NoContentCleanupPolicy
 import io.github.hyperisland.xposed.hook.SystemUI.extensions.HotspotClientCountTracker
+import io.github.hyperisland.xposed.hook.SystemUI.extensions.HotspotPollingPolicy
 import io.github.hyperisland.xposed.hook.SystemUI.extensions.HotspotTrafficParser
 import io.github.hyperisland.xposed.hook.SystemUI.extensions.SmoothIslandMath
 import org.junit.Assert.assertEquals
@@ -159,6 +160,12 @@ class R5ParityLogicTest {
         assertEquals("--", HotspotTrafficParser.formatBytes(null))
         assertEquals("2KB/s", HotspotTrafficParser.formatSpeed(2048L))
         assertEquals("1.5MB", HotspotTrafficParser.formatBytes(1572864L))
+        assertEquals(35_000L, HotspotTrafficParser.parseHotspotTotalBytes(sample.lineSequence()))
+
+        assertTrue(HotspotPollingPolicy.shouldPoll(featureEnabled = true, hotspotActive = true, screenInteractive = true))
+        assertFalse(HotspotPollingPolicy.shouldPoll(featureEnabled = true, hotspotActive = true, screenInteractive = false))
+        assertFalse(HotspotPollingPolicy.shouldPoll(featureEnabled = true, hotspotActive = false, screenInteractive = true))
+        assertFalse(HotspotPollingPolicy.shouldPoll(featureEnabled = false, hotspotActive = true, screenInteractive = true))
     }
 
     @Test

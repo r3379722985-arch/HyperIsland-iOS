@@ -10,7 +10,7 @@ import org.json.JSONObject
 /**
  * 内置「超仿 iOS」一键预设。
  *
- * 所有键名均对应当前 3.3.7 配置注册表与 Hook 实际读取的 `pref_*` 键，
+ * 所有键名均对应当前 3.3.9-ios 配置注册表与 Hook 实际读取的 `pref_*` 键，
  * 通过 [PresetStore.apply] 直接写入配置。
  */
 internal object BuiltInIosPresets {
@@ -67,6 +67,9 @@ internal object BuiltInIosPresets {
             "appearance_outline" to jsonOf(
                 "pref_island_outline_mode" to "show",
                 "pref_focus_outline_mode" to "hide",
+                "pref_island_outline_style" to "subtle_light",
+                "pref_island_outline_width_tenths" to 8,
+                "pref_island_outline_alpha" to 28,
                 "pref_outer_glow_single_color" to false,
             ),
         ),
@@ -104,6 +107,9 @@ internal object BuiltInIosPresets {
             "appearance_outline" to jsonOf(
                 "pref_island_outline_mode" to "hide",
                 "pref_focus_outline_mode" to "hide",
+                "pref_island_outline_style" to "default",
+                "pref_island_outline_width_tenths" to 10,
+                "pref_island_outline_alpha" to 25,
                 "pref_outer_glow_single_color" to false,
             ),
         ),
@@ -168,6 +174,7 @@ internal object BuiltInIosPresets {
         ),
         "keep_island" to jsonOf(
             KEEP_ISLAND_MASTER_KEY to true,
+            "pref_keep_island_duo_mode" to true,
             "pref_keep_island_auto_hide" to true,
             "pref_keep_island_hide_landscape" to true,
             "pref_keep_island_charging_follow_default" to true,
@@ -216,6 +223,13 @@ internal object BuiltInIosPresets {
             "pref_screen_recorder_island" to true,
             "pref_screen_recorder_icon_style" to "ios",
             "pref_screen_recorder_immediate_start" to true,
+        ),
+        "ext_hotspot_island" to jsonOf(
+            "pref_hotspot_island" to true,
+            "pref_hotspot_show_when_empty" to true,
+            "pref_hotspot_left_mode" to "clients",
+            "pref_hotspot_right_mode" to "speed",
+            "pref_hotspot_icon_color" to "#34C759",
         ),
     )
 

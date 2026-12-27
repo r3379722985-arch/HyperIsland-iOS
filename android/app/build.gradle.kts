@@ -140,7 +140,6 @@ dependencies {
     implementation(libs.community.material.typeface)
     implementation(libs.androidx.graphics.shapes)
     implementation(libs.hyperisland.kit)
-    implementation(libs.aptabase.kotlin)
     implementation(libs.dexkit)
     compileOnly(libs.libxposed.api)
     implementation(libs.libxposed.service)

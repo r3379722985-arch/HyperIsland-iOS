@@ -15,6 +15,7 @@ import android.net.TrafficStats
 import android.net.wifi.WifiManager
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import io.github.hyperisland.xposed.ConfigManager
 import io.github.hyperisland.xposed.diagnostics.profiledHook
 import io.github.hyperisland.xposed.hook.BaseHook
@@ -25,6 +26,7 @@ import io.github.libxposed.api.XposedModuleInterface.PackageLoadedParam
 import java.io.File
 import java.lang.reflect.Proxy
 import java.util.concurrent.Executor
+import java.util.concurrent.Executors
 
 /**
  * 热点岛自定义：
@@ -59,11 +61,17 @@ object HotspotIslandHook : BaseHook() {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val mainExecutor = Executor { command -> mainHandler.post(command) }
+    private val ioExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "HyperIsland-HotspotIO").apply { isDaemon = true }
+    }
 
     @Volatile private var registered = false
     @Volatile private var appContext: Context? = null
     @Volatile private var cachedModule: XposedModule? = null
     @Volatile private var hotspotActive = false
+    @Volatile private var screenInteractive = true
+    @Volatile private var pausedByScreenOff = false
+    @Volatile private var sampleInFlight = false
     @Volatile private var posted = false
     @Volatile private var sessionStartBytes: Long? = null
     @Volatile private var lastSampleBytes: Long? = null
@@ -83,9 +91,29 @@ object HotspotIslandHook : BaseHook() {
                 cancelIsland()
                 return
             }
+            if (!HotspotPollingPolicy.shouldPoll(isFeatureEnabled(), hotspotActive, screenInteractive)) {
+                return
+            }
             val ctx = appContext ?: return
-            updateIsland(ctx)
-            mainHandler.postDelayed(this, UPDATE_INTERVAL_MS)
+            scheduleAsyncSample(ctx)
+        }
+    }
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> {
+                    screenInteractive = false
+                    pausedByScreenOff = true
+                    stopPolling()
+                }
+                Intent.ACTION_SCREEN_ON -> {
+                    screenInteractive = true
+                    if (HotspotPollingPolicy.shouldPoll(isFeatureEnabled(), hotspotActive, screenInteractive)) {
+                        startPolling()
+                    }
+                }
+            }
         }
     }
 
@@ -100,16 +128,19 @@ object HotspotIslandHook : BaseHook() {
             val active = verifiedActive ?: broadcastActive
             if (active && !hotspotActive) {
                 hotspotActive = true
-                resetTrafficBaseline()
+                resetTrafficBaselineAsync()
                 if (isFeatureEnabled()) {
                     verifyCtx?.let(::registerSoftApCallback)
-                    startPolling()
+                    if (screenInteractive) {
+                        startPolling()
+                    }
                 }
             } else if (!active && hotspotActive) {
                 hotspotActive = false
+                pausedByScreenOff = false
                 lastPostedSignature = null
                 unregisterSoftApCallback()
-                resetTrafficBaseline()
+                clearTrafficState()
                 stopPolling()
                 cancelIsland()
             }
@@ -153,13 +184,16 @@ object HotspotIslandHook : BaseHook() {
             val ctx = appContext
             if (ctx != null) {
                 hotspotActive = queryWifiApActiveOrNull(ctx) ?: hotspotActive
+                screenInteractive = queryScreenInteractive(ctx)
             }
             if (hotspotActive) {
                 ctx?.let(::registerSoftApCallback)
                 if (lastSampleTimeMs == 0L) {
-                    resetTrafficBaseline()
+                    resetTrafficBaselineAsync()
                 }
-                startPolling()
+                if (screenInteractive) {
+                    startPolling()
+                }
             }
         }
     }
@@ -190,13 +224,21 @@ object HotspotIslandHook : BaseHook() {
         }
         if (registered) return
         runCatching {
+            screenInteractive = queryScreenInteractive(ctx)
             ctx.registerReceiver(apReceiver, IntentFilter(ACTION_WIFI_AP_STATE_CHANGED), Context.RECEIVER_EXPORTED)
+            val screenFilter = IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
+            }
+            ctx.registerReceiver(screenReceiver, screenFilter, Context.RECEIVER_EXPORTED)
             registered = true
             hotspotActive = queryWifiApActiveOrNull(ctx) == true
             if (hotspotActive && isFeatureEnabled()) {
                 registerSoftApCallback(ctx)
-                resetTrafficBaseline()
-                startPolling()
+                resetTrafficBaselineAsync()
+                if (screenInteractive) {
+                    startPolling()
+                }
             }
         }.onFailure {
             cachedModule?.let { m -> logError(m, "register hotspot receiver failed: ${it.message}") }
@@ -291,15 +333,32 @@ object HotspotIslandHook : BaseHook() {
         }
     }
 
-    private fun resetTrafficBaseline() {
-        val total = readHotspotTotalBytes()
-        sessionStartBytes = total
-        lastSampleBytes = total
-        lastSampleTimeMs = if (total != null) System.currentTimeMillis() else 0L
+    private fun clearTrafficState() {
+        sessionStartBytes = null
+        lastSampleBytes = null
+        lastSampleTimeMs = 0L
         lastSpeedBps = null
     }
 
+    private fun resetTrafficBaselineAsync() {
+        clearTrafficState()
+        pausedByScreenOff = false
+        ioExecutor.execute {
+            val total = readHotspotTotalBytes()
+            val now = if (total != null) System.currentTimeMillis() else 0L
+            mainHandler.post {
+                if (hotspotActive && sessionStartBytes == null && total != null) {
+                    sessionStartBytes = total
+                    lastSampleBytes = total
+                    lastSampleTimeMs = now
+                    lastSpeedBps = null
+                }
+            }
+        }
+    }
+
     private fun startPolling() {
+        if (!HotspotPollingPolicy.shouldPoll(isFeatureEnabled(), hotspotActive, screenInteractive)) return
         mainHandler.removeCallbacks(pollRunnable)
         mainHandler.post(pollRunnable)
     }
@@ -308,12 +367,34 @@ object HotspotIslandHook : BaseHook() {
         mainHandler.removeCallbacks(pollRunnable)
     }
 
-    private fun updateIsland(ctx: Context) {
+    private fun scheduleAsyncSample(ctx: Context) {
+        if (sampleInFlight) return
+        sampleInFlight = true
+        ioExecutor.execute {
+            val clients = queryConnectedClientCount(ctx)
+            val total = readHotspotTotalBytes()
+            val sampledAtMs = System.currentTimeMillis()
+            mainHandler.post {
+                sampleInFlight = false
+                applySampleOnMain(ctx, clients, total, sampledAtMs)
+                if (HotspotPollingPolicy.shouldPoll(isFeatureEnabled(), hotspotActive, screenInteractive)) {
+                    mainHandler.removeCallbacks(pollRunnable)
+                    mainHandler.postDelayed(pollRunnable, UPDATE_INTERVAL_MS)
+                }
+            }
+        }
+    }
+
+    private fun applySampleOnMain(
+        ctx: Context,
+        clients: Int,
+        total: Long?,
+        now: Long,
+    ) {
         if (!isFeatureEnabled() || !hotspotActive) {
             cancelIsland()
             return
         }
-        val clients = queryConnectedClientCount(ctx)
         val showWhenEmpty = ConfigManager.getBoolean(KEY_SHOW_WHEN_EMPTY, true)
         // 仅在确认为 0 台连接且关闭「无设备显示」时隐藏；反射/回调不可用返回未知(-1)时不误隐藏
         if (clients == 0 && !showWhenEmpty) {
@@ -321,8 +402,6 @@ object HotspotIslandHook : BaseHook() {
             return
         }
 
-        val now = System.currentTimeMillis()
-        val total = readHotspotTotalBytes()
         val speedBps: Long?
         val sessionBytes: Long?
         if (total != null) {
@@ -333,8 +412,17 @@ object HotspotIslandHook : BaseHook() {
                 lastSampleBytes = total
                 lastSampleTimeMs = now
                 lastSpeedBps = 0L
+                pausedByScreenOff = false
                 speedBps = 0L
                 sessionBytes = 0L
+            } else if (pausedByScreenOff) {
+                // 息屏恢复首帧：保留会话累计流量，重新锚定瞬时网速采样起点，避免把整段息屏时长平均进去
+                pausedByScreenOff = false
+                lastSampleBytes = total
+                lastSampleTimeMs = now
+                lastSpeedBps = 0L
+                speedBps = 0L
+                sessionBytes = (total - start).coerceAtLeast(0L)
             } else {
                 val elapsedMs = (now - lastSampleTimeMs).coerceAtLeast(0L)
                 val deltaBytes = (total - prev).coerceAtLeast(0L)
@@ -347,6 +435,7 @@ object HotspotIslandHook : BaseHook() {
                 }
             }
         } else {
+            pausedByScreenOff = false
             speedBps = null
             sessionBytes = null
         }
@@ -424,7 +513,13 @@ object HotspotIslandHook : BaseHook() {
     private fun readHotspotTotalBytes(): Long? {
         val fromProc = runCatching {
             val file = File(PROC_NET_DEV_PATH)
-            if (file.canRead()) HotspotTrafficParser.parseHotspotTotalBytes(file.readText()) else null
+            if (file.canRead()) {
+                file.bufferedReader().useLines { lines ->
+                    HotspotTrafficParser.parseHotspotTotalBytes(lines)
+                }
+            } else {
+                null
+            }
         }.getOrNull()
         if (fromProc != null) return fromProc
 
@@ -443,6 +538,11 @@ object HotspotIslandHook : BaseHook() {
             }
             fallbackZero
         }.getOrNull()
+    }
+
+    private fun queryScreenInteractive(ctx: Context): Boolean {
+        val pm = ctx.applicationContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        return pm?.isInteractive ?: true
     }
 
     private fun queryWifiApActiveOrNull(ctx: Context): Boolean? {

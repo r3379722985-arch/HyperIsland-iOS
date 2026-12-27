@@ -100,10 +100,6 @@ private val referenceProjects = listOf(
         url = "https://github.com/LuckyPray/DexKit",
     ),
     ReferenceProject(
-        name = "Aptabase",
-        url = "https://github.com/aptabase/aptabase",
-    ),
-    ReferenceProject(
         name = "HyperLyric",
         url = "https://github.com/limczhh/HyperLyric",
     ),

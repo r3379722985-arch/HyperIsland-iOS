@@ -21,6 +21,7 @@ internal object HotspotTrafficParser {
     )
 
     private val EXACT_INTERFACE_SET = PREFERRED_INTERFACES.toSet()
+    private val WHITESPACE_REGEX = Regex("\\s+")
 
     fun isHotspotInterface(name: String): Boolean {
         val trimmed = name.trim()
@@ -37,15 +38,19 @@ internal object HotspotTrafficParser {
      */
     fun parseHotspotTotalBytes(procNetDevContent: String): Long? {
         if (procNetDevContent.isBlank()) return null
+        return parseHotspotTotalBytes(procNetDevContent.lineSequence())
+    }
+
+    fun parseHotspotTotalBytes(lines: Sequence<String>): Long? {
         val parsed = LinkedHashMap<String, Long>()
-        procNetDevContent.lineSequence().forEach { rawLine ->
+        lines.forEach { rawLine ->
             val colonIdx = rawLine.indexOf(':')
             if (colonIdx <= 0) return@forEach
             val iface = rawLine.substring(0, colonIdx).trim()
             if (!isHotspotInterface(iface)) return@forEach
             val stats = rawLine.substring(colonIdx + 1).trim()
             if (stats.isEmpty()) return@forEach
-            val cols = stats.split(Regex("\\s+"))
+            val cols = stats.split(WHITESPACE_REGEX)
             if (cols.size <= 8) return@forEach
             val rx = cols[0].toLongOrNull() ?: return@forEach
             val tx = cols[8].toLongOrNull() ?: return@forEach
@@ -150,4 +155,16 @@ internal class HotspotClientCountTracker {
         totalFromAggregate = -1
         perInstanceCounts.clear()
     }
+}
+
+/**
+ * Pure-JVM polling gate so HotspotIsland stops background timers and `/proc/net/dev` reads
+ * completely while the screen is off, resuming immediately on `ACTION_SCREEN_ON`.
+ */
+internal object HotspotPollingPolicy {
+    fun shouldPoll(
+        featureEnabled: Boolean,
+        hotspotActive: Boolean,
+        screenInteractive: Boolean,
+    ): Boolean = featureEnabled && hotspotActive && screenInteractive
 }

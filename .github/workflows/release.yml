@@ -26,7 +26,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 2
 
@@ -53,13 +53,13 @@ jobs:
           echo "::notice::Building HyperIsland-iOS v$VERSION_NAME ($VERSION_CODE), release=$SHOULD_RELEASE"
 
       - name: Set up Java 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           java-version: '21'
           distribution: 'temurin'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: wrapper
           cache-disabled: false
@@ -105,7 +105,7 @@ jobs:
           sha256sum "HyperIsland-v${{ steps.version.outputs.version_name }}.apk" | tee "HyperIsland-v${{ steps.version.outputs.version_name }}.apk.sha256"
 
       - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: HyperIsland-v${{ steps.version.outputs.version_name }}
           path: |
@@ -116,7 +116,7 @@ jobs:
 
       - name: Publish GitHub Release
         if: steps.version.outputs.should_release == 'true'
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ steps.version.outputs.version_name }}
           name: HyperIsland iOS Mod v${{ steps.version.outputs.version_name }}

@@ -20,7 +20,6 @@ communityMaterialTypeface = "7.0.96.1-kotlin"
 
 # 功能库
 hyperislandKit = "0.4.5"
-aptabase = "0.0.8"
 dexkit = "2.3.1"
 libxposed = "102.0.0"
 
@@ -42,7 +41,6 @@ iconics-core = { module = "com.mikepenz:iconics-core", version.ref = "iconics" }
 community-material-typeface = { module = "com.mikepenz:community-material-typeface", version.ref = "communityMaterialTypeface" }
 
 hyperisland-kit = { module = "io.github.d4viddf:hyperisland_kit", version.ref = "hyperislandKit" }
-aptabase-kotlin = { module = "com.github.aptabase:aptabase-kotlin", version.ref = "aptabase" }
 dexkit = { module = "org.luckypray:dexkit", version.ref = "dexkit" }
 
 libxposed-api = { module = "io.github.libxposed:api", version.ref = "libxposed" }

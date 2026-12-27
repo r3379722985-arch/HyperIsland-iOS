@@ -14,16 +14,24 @@ internal data class AppUpdate(
 )
 
 internal object UpdateService {
+    private val IOS_MOD_VERSION_REGEX = Regex("""^(\d+)\.(\d+)\.(\d+)-ios\.(\d+)$""")
+
     fun isForkBuild(version: String): Boolean = version.contains('-')
 
+    fun isIosModBuild(version: String): Boolean =
+        IOS_MOD_VERSION_REGEX.matches(version.trim().removePrefix("v"))
+
+    fun supportsOnlineUpdateCheck(version: String): Boolean =
+        !isForkBuild(version) || isIosModBuild(version)
+
     suspend fun fetchIfNewer(currentVersion: String): AppUpdate? = withContext(Dispatchers.IO) {
-        if (isForkBuild(currentVersion)) return@withContext null
+        if (!supportsOnlineUpdateCheck(currentVersion)) return@withContext null
         val connection = (URL(LATEST_RELEASE_API).openConnection() as HttpURLConnection).apply {
             connectTimeout = NETWORK_TIMEOUT_MILLIS
             readTimeout = NETWORK_TIMEOUT_MILLIS
             requestMethod = "GET"
             setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("User-Agent", "HyperIsland/$currentVersion")
+            setRequestProperty("User-Agent", "HyperIsland-iOS/$currentVersion")
         }
         try {
             val responseCode = connection.responseCode
@@ -36,9 +44,12 @@ internal object UpdateService {
             if (remoteVersion.isBlank() || !isNewer(remoteVersion, currentVersion)) {
                 return@withContext null
             }
+            val releaseHtmlUrl = release.optString("html_url")
+                .takeIf { it.startsWith("https://github.com/") }
+                ?: MODULE_DOWNLOAD_URL
             AppUpdate(
                 version = remoteVersion,
-                releaseUrl = MODULE_DOWNLOAD_URL,
+                releaseUrl = releaseHtmlUrl,
                 changelog = release.optString("body"),
             )
         } finally {
@@ -53,10 +64,23 @@ internal object UpdateService {
             if (remoteParts[index] > currentParts[index]) return true
             if (remoteParts[index] < currentParts[index]) return false
         }
-        return false
+        val remoteIosRev = iosRevisionOrNull(remote)
+        val currentIosRev = iosRevisionOrNull(current)
+        return when {
+            remoteIosRev != null && currentIosRev != null -> remoteIosRev > currentIosRev
+            remoteIosRev != null && currentIosRev == null -> true
+            else -> false
+        }
     }
 
+    private fun iosRevisionOrNull(version: String): Int? =
+        IOS_MOD_VERSION_REGEX.matchEntire(version.trim().removePrefix("v"))
+            ?.groupValues
+            ?.getOrNull(4)
+            ?.toIntOrNull()
+
     private fun versionParts(version: String): List<Int> = version
+        .trim()
         .removePrefix("v")
         .split('.')
         .take(VERSION_PART_COUNT)
@@ -65,8 +89,8 @@ internal object UpdateService {
 }
 
 private const val LATEST_RELEASE_API =
-    "https://api.github.com/repos/1812z/HyperIsland/releases/latest"
+    "https://api.github.com/repos/r3379722985-arch/HyperIsland-iOS/releases/latest"
 private const val MODULE_DOWNLOAD_URL =
-    "https://hyperisland.1812z.top/downloads.html#module-download"
+    "https://github.com/r3379722985-arch/HyperIsland-iOS/releases/latest"
 private const val NETWORK_TIMEOUT_MILLIS = 10_000
 private const val VERSION_PART_COUNT = 3

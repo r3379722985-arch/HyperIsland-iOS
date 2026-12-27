@@ -351,7 +351,7 @@ internal fun HyperIslandApp(
     }
 
     fun requestUpdateCheck(showUpToDate: Boolean) {
-        if (UpdateService.isForkBuild(BuildConfig.VERSION_NAME)) {
+        if (!UpdateService.supportsOnlineUpdateCheck(BuildConfig.VERSION_NAME)) {
             if (showUpToDate) {
                 scope.launch { rootSnackbarState.showSnackbar(forkUpdateNotice) }
             }
@@ -385,7 +385,7 @@ internal fun HyperIslandApp(
     }
 
     LaunchedEffect(prefs) {
-        if (!UpdateService.isForkBuild(BuildConfig.VERSION_NAME) &&
+        if (UpdateService.supportsOnlineUpdateCheck(BuildConfig.VERSION_NAME) &&
             prefs.getBoolean(PREF_CHECK_UPDATE_ON_LAUNCH, true)
         ) {
             requestUpdateCheck(showUpToDate = false)
