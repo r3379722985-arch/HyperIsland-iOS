@@ -23,7 +23,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 更新日志页与捐赠页共用的状态卡片。
+ * 更新日志页的状态卡片。
  *
  * 两个页面的加载 / 空 / 失败 / 缓存提示长得一样，写成一份，
  * 免得以后调一处样式漏掉另一处。

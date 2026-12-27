@@ -82,7 +82,6 @@ import top.yukonga.miuix.kmp.blur.textureBlur
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Backup
-import top.yukonga.miuix.kmp.icon.symbol.Community
 import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.icon.symbol.Link
 import top.yukonga.miuix.kmp.icon.symbol.Next
@@ -193,20 +192,6 @@ internal fun AboutPage(
                 }
             }
             item {
-                SectionTitle(stringResource(R.string.about_discussion))
-                AppCard(modifier = Modifier.fillMaxWidth()) {
-                    SettingsAction(
-                        title = stringResource(R.string.telegram),
-                        icon = MiuixIcons.Symbol.Community.imageVector,
-                        summary = stringResource(R.string.telegram_summary),
-                        endIcon = MiuixIcons.Symbol.Link.imageVector,
-                        endIconSize = 26.dp,
-                    ) {
-                        context.openUrl(TELEGRAM_URL)
-                    }
-                }
-            }
-            item {
                 SectionTitle(stringResource(R.string.about_module))
                 AppCard(modifier = Modifier.fillMaxWidth()) {
                     SettingsActionWithArrow(
@@ -262,6 +247,12 @@ internal fun AboutPage(
                         title = stringResource(R.string.references),
                         icon = MiuixIcons.Symbol.Info.imageVector,
                         onClick = onOpenReferences,
+                    )
+                    SettingsAction(
+                        title = stringResource(R.string.about_fork_title),
+                        icon = MiuixIcons.Symbol.Info.imageVector,
+                        summary = stringResource(R.string.about_fork_summary),
+                        onClick = { context.openUrl(UPSTREAM_GITHUB_URL) },
                     )
                     SettingsAction(
                         title = stringResource(R.string.privacy_consent_title),
@@ -652,9 +643,9 @@ private fun Context.openPrivacyPolicy() {
     openUrl("$PRIVACY_POLICY_BASE_URL/$path")
 }
 
-private const val GITHUB_URL = "https://github.com/1812z/HyperIsland"
+private const val GITHUB_URL = "https://github.com/r3379722985-arch/HyperIsland-iOS"
+private const val UPSTREAM_GITHUB_URL = "https://github.com/1812z/HyperIsland"
 private const val DEVELOPER_GITHUB_URL = "https://github.com/1812z"
-private const val TELEGRAM_URL = "https://t.me/HyperIsland_Module"
 private const val PRIVACY_POLICY_BASE_URL = "https://hyperisland.1812z.top"
 private const val BACKGROUND_SPEED = 0.12f
 private const val COLOR_INTERPOLATION_SECONDS = 12f

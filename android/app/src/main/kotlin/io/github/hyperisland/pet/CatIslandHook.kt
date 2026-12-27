@@ -175,6 +175,7 @@ internal object CatIslandHook : BaseHook() {
                 val bigSlot = (fakeBig.invoke(fakeView) as? View)?.takeIf { it.canDrawPet() }
                 val smallSlot = (fakeSmall.invoke(fakeView) as? View)?.takeIf { it.canDrawPet() }
                 val expandedSlot = (fakeExpanded?.invoke(fakeView) as? View)?.takeIf { it.canDrawPet() }
+                if (expandedSlot != null && expandedSlot.alpha >= 0.15f) return null
                 val target = if ((bigSlot?.alpha ?: 0f) >= (smallSlot?.alpha ?: 0f)) bigSlot else smallSlot
                 if (target != null || expandedSlot != null || !view.canDrawPet()) {
                     return target?.takeIf { expandedSlot == null || it.alpha > expandedSlot.alpha }

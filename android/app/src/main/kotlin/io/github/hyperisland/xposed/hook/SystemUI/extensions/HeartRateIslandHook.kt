@@ -2,6 +2,7 @@ package io.github.hyperisland.xposed.hook.SystemUI.extensions
 
 import io.github.hyperisland.xposed.diagnostics.profiledHook
 
+import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
@@ -103,46 +104,65 @@ object HeartRateIslandHook : BaseHook() {
             initialized = false
             logError(module, "hook failed: ${it.message}")
         }
+        if (appContext == null) {
+            currentApplication()?.let { initialize(it) }
+        }
     }
 
+    @SuppressLint("PrivateApi")
+    private fun currentApplication(): android.app.Application? = runCatching {
+        Class.forName("android.app.ActivityThread")
+            .getMethod("currentApplication")
+            .invoke(null) as? android.app.Application
+    }.getOrNull()
+
     private fun initialize(context: Context) {
+        if (appContext != null) return
         val applicationContext = context.applicationContext ?: context
-        appContext = applicationContext
-        IslandDispatcher.register(applicationContext, moduleRef ?: return)
-        runtimeEnabled = ConfigManager.getBoolean(PREF_ENABLED, false)
-        runtimeReadMode = ConfigManager.getString(PREF_READ_MODE, READ_MODE_BROADCAST)
-        runtimeDeviceAddress = ConfigManager.getString(PREF_DEVICE_ADDRESS, "").trim()
-        runtimeShowUnit = ConfigManager.getBoolean(PREF_SHOW_UNIT, false)
-        val filter = IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED)
-        if (Build.VERSION.SDK_INT >= 33) {
-            applicationContext.registerReceiver(
-                bluetoothStateReceiver,
-                filter,
-                Context.RECEIVER_NOT_EXPORTED,
-            )
-        } else {
-            @Suppress("DEPRECATION")
-            applicationContext.registerReceiver(bluetoothStateReceiver, filter)
+        val module = moduleRef ?: return
+        synchronized(this) {
+            if (appContext != null) return
+            appContext = applicationContext
+            IslandDispatcher.register(applicationContext, module)
+            runtimeEnabled = ConfigManager.getBoolean(PREF_ENABLED, false)
+            runtimeReadMode = ConfigManager.getString(PREF_READ_MODE, READ_MODE_BROADCAST)
+            runtimeDeviceAddress = ConfigManager.getString(PREF_DEVICE_ADDRESS, "").trim()
+            runtimeShowUnit = ConfigManager.getBoolean(PREF_SHOW_UNIT, false)
+            val filter = IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED)
+            if (Build.VERSION.SDK_INT >= 33) {
+                applicationContext.registerReceiver(
+                    bluetoothStateReceiver,
+                    filter,
+                    Context.RECEIVER_NOT_EXPORTED,
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                applicationContext.registerReceiver(bluetoothStateReceiver, filter)
+            }
+            val configFilter = IntentFilter(HeartRateIslandContract.ACTION_CONFIG_CHANGED)
+            if (Build.VERSION.SDK_INT >= 33) {
+                applicationContext.registerReceiver(
+                    configReceiver,
+                    configFilter,
+                    IslandDispatcher.PERM,
+                    mainHandler,
+                    Context.RECEIVER_EXPORTED,
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                applicationContext.registerReceiver(
+                    configReceiver,
+                    configFilter,
+                    IslandDispatcher.PERM,
+                    mainHandler,
+                )
+            }
         }
-        val configFilter = IntentFilter(HeartRateIslandContract.ACTION_CONFIG_CHANGED)
-        if (Build.VERSION.SDK_INT >= 33) {
-            applicationContext.registerReceiver(
-                configReceiver,
-                configFilter,
-                IslandDispatcher.PERM,
-                mainHandler,
-                Context.RECEIVER_EXPORTED,
-            )
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            connectConfiguredDevice()
         } else {
-            @Suppress("DEPRECATION")
-            applicationContext.registerReceiver(
-                configReceiver,
-                configFilter,
-                IslandDispatcher.PERM,
-                mainHandler,
-            )
+            mainHandler.post { connectConfiguredDevice() }
         }
-        connectConfiguredDevice()
     }
 
     private val configReceiver = object : BroadcastReceiver() {

@@ -74,7 +74,7 @@ Uploading the complete LSPosed log is recommended. Steps:
 <!-- 如果已经上传 LSPosed 日志，可以忽略此步骤。 -->
 <!-- If you have uploaded the LSPosed log, you may skip this section. -->
 
-- **设备 | Device**：[例如：Xiaomi 15 | e.g. Xiaomi 15]
-- **操作系统 | OS**：[例如：Android 16 / HyperOS 3 | e.g. Android 16 / HyperOS 3]
-- **软件版本 | App Version**：[例如：v2.3.1 | e.g. v2.3.1]
+- **设备 | Device**：[例如：Redmi K50 Ultra / Xiaomi 15]
+- **操作系统 | OS**：[例如：Android 16 / HyperOS 3 或 HyperOS 4]
+- **软件版本 | App Version**：[例如：v3.3.9-ios.5]
 - **System 插件版本 | System Plugin Version**：[请填写 | Please fill in]

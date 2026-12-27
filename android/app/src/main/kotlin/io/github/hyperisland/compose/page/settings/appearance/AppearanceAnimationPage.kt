@@ -59,18 +59,22 @@ internal fun AppearanceAnimationPage(prefs: FlutterPrefsRepository, onBack: () -
     AppearanceDetailPage(title = stringResource(R.string.appearance_animation), onBack = onBack) {
         item {
             AppCard(modifier = Modifier.fillMaxWidth()) {
+                val animationTypes = listOf(Keys.TYPE_SYSTEM, Keys.TYPE_LIVELY, Keys.TYPE_IOS)
                 PreferenceDropdown(
                     title = stringResource(R.string.expand_animation_type),
                     summary = stringResource(R.string.expand_animation_type_summary),
                     icon = null,
-                    items = listOf(stringResource(R.string.follow_system),
-                         stringResource(R.string.expand_animation_lively)),
-                    selectedIndex = if (type.value == "lively") 1 else 0,
+                    items = listOf(
+                        stringResource(R.string.follow_system),
+                        stringResource(R.string.expand_animation_lively),
+                        stringResource(R.string.expand_animation_ios),
+                    ),
+                    selectedIndex = animationTypes.indexOf(type.value).coerceAtLeast(0),
                 ) {
-                    type.value = if (it == 1) "lively" else "system"
+                    type.value = animationTypes[it]
                     prefs.putString(Keys.TYPE, type.value)
                 }
-                AnimatedVisibility(type.value == "lively") {
+                AnimatedVisibility(Keys.isCustomType(type.value)) {
                     Column {
                         AnimatedVisibility(!rebound.value) {
                         PreferenceSwitch(stringResource(R.string.expand_animation_keep_content_size),

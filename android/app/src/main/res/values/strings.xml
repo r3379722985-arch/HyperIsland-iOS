@@ -686,12 +686,6 @@
     <string name="site_data_stale">Showing local cache, which may not be the latest</string>
     <string name="site_data_updated_at">Data updated %1$s</string>
     <string name="retry">Retry</string>
-    <string name="donation_list">Donation list</string>
-    <string name="donation_list_entry_summary">See who recently supported the project</string>
-    <string name="donation_list_thanks">Thanks to everyone supporting HyperIsland</string>
-    <string name="donation_list_summary">%1$d donors · ¥%2$s in total</string>
-    <string name="donation_amount">¥%1$s</string>
-    <string name="donation_anonymous">Anonymous</string>
     <string name="changelog">Change log</string>
     <string name="telegram">Telegram</string>
     <string name="references">References</string>
@@ -751,7 +745,7 @@
     <string name="turkish">Türkçe</string>
     <string name="arabic">العربية</string>
     <string name="brazilian_portuguese">Português (Brasil)</string>
-    <string name="github_summary">1812z/HyperIsland</string>
+    <string name="github_summary">r3379722985-arch/HyperIsland-iOS</string>
     <string name="telegram_summary">HyperIsland_Module</string>
     <string name="lsposed_api">LSPosed API</string>
     <string name="update_lsposed">Please update LSPosed version</string>
@@ -774,8 +768,6 @@
     <string name="security_center">Security Service</string>
     <string name="restart_root_required">Please check if ROOT permission has been granted to this app</string>
     <string name="restart_failed">Restart failed: %1$s</string>
-    <string name="support_development">Support development</string>
-    <string name="support_development_summary">Donate to the developers to show your support</string>
     <string name="documentation">Tutorial</string>
     <string name="documentation_summary">Click to view usage tutorials and FAQs</string>
     <string name="related_resources">Related resources</string>
@@ -1280,8 +1272,6 @@
     <string name="ha_display_seconds_hint">In seconds, 1 - %1$d</string>
 
     <!-- 公告弹窗（服务端下发正文，客户端只负责展示与去重） -->
-    <string name="notice_title">Announcement</string>
-    <string name="notice_confirm_countdown">Confirm (%1$d)</string>
     <!-- 调试工具 -->
     <string name="debug_tools">Debug tools</string>
     <string name="debug_tools_description">For debugging only. Do not enable as a regular user.</string>
@@ -1495,4 +1485,74 @@
     <string name="island_panel_voltage">Voltage</string>
     <string name="island_panel_battery_level">Battery level</string>
     <string name="island_panel_temperature">Temperature</string>
+
+    <string name="about_fork_title">Open-source fork</string>
+    <string name="about_fork_summary">Modified from 1812z/HyperIsland under GPL-3.0. This build uses a different signing key from the official release; uninstall the official version first (back up your settings beforehand).</string>
+    <string name="env_check_loading">Checking…</string>
+    <string name="env_check_api_title">Framework &amp; Remote Prefs</string>
+    <string name="env_check_api_disconnected">Xposed service not connected</string>
+    <string name="env_check_api_low">API %1$d (requires API %2$d+)</string>
+    <string name="env_check_remote_prefs_unavailable">API %1$d · Remote prefs unavailable</string>
+    <string name="env_check_remote_prefs_ok">API %1$d · Remote prefs ready</string>
+    <string name="env_check_scope_title">Scope</string>
+    <string name="env_check_scope_unknown">Enable the module in Xposed manager first</string>
+    <string name="env_check_focus_title">Focus notification whitelist</string>
+    <string name="env_check_focus_all_ready">Unlocked (SystemUI &amp; XMSF)</string>
+    <string name="env_check_focus_need_xmsf_scope">Enabled, check XMSF in scope to take effect</string>
+    <string name="env_check_focus_systemui_only">SystemUI unlocked only (XMSF auth off)</string>
+    <string name="env_check_focus_disabled">Not enabled</string>
+    <string name="expand_animation_ios">iOS Spring</string>
+    <string name="ext_screen_recorder_icon_ios">iOS Red Dot</string>
+    <string name="preset_builtin_author">Built-in</string>
+    <string name="preset_builtin_ios_pure_black_title">iOS Pure Black</string>
+    <string name="preset_builtin_ios_pure_black_summary">Pure black OLED capsule with Gaussian blur and iOS spring animation</string>
+    <string name="preset_builtin_ios_liquid_glass_title">iOS Liquid Glass</string>
+    <string name="preset_builtin_ios_liquid_glass_summary">Low-blur translucent soft glass with subtle edge and iOS spring animation</string>
+    <string name="env_check_scope_checked">Checked</string>
+    <string name="env_check_scope_unchecked">Unchecked</string>
+    <string name="env_check_scope_item">%1$s: %2$s</string>
+    <string name="preset_builtin_ios_section">Built-in iOS Presets</string>
+    <string name="preset_builtin_apply">Apply</string>
+    <string name="preset_applied_restart_title">Preset Applied</string>
+    <string name="preset_applied_restart_message">Applied %1$d items. Restart SystemUI for all changes to take effect; focus notification auth, screen recorder island, and clipboard conversion also require restarting XMSF, Screen Recorder, and Security Center.</string>
+    <string name="preset_applied_restart_later">Later</string>
+    <string name="preset_applied_restart_now">Restart SystemUI</string>
+    <string name="update_check_fork_notice">This is an open-source iOS-style community fork with a different signing key; official updates cannot be installed over it.</string>
+    <!-- R5 Phase 2 (3.3.9-ios.1) -->
+    <string name="outline_style">Outline style</string>
+    <string name="outline_style_summary">Apply a refined thin stroke to islands and focus notifications</string>
+    <string name="outline_style_subtle_light">Subtle light</string>
+    <string name="outline_style_crisp_white">Crisp white</string>
+    <string name="outline_style_tinted_dark">Tinted dark</string>
+    <string name="outline_width">Outline width</string>
+    <string name="outline_opacity">Outline opacity</string>
+    <string name="privacy_island_duration">Display duration</string>
+    <string name="ext_status_bar_custom_section">Status bar customization</string>
+    <string name="ext_status_bar_hide_all">Hide entire status bar</string>
+    <string name="ext_status_bar_hide_all_summary">Hide the full status bar container (restores immediately when disabled)</string>
+    <string name="ext_status_bar_icon_scale">Status icon scale</string>
+    <string name="ext_status_bar_icon_offset_x">Status icon horizontal offset</string>
+    <string name="island_balance_auto_fill">Auto-fill balanced slots</string>
+    <string name="island_balance_auto_fill_summary">Automatically fill empty balance placeholders when islands are removed</string>
+    <string name="default_app_island_strategy">Default app island strategy</string>
+    <string name="default_app_island_strategy_summary">Control how non-whitelisted apps enter the island</string>
+    <string name="default_app_strategy_manual">Whitelist only (default)</string>
+    <string name="default_app_strategy_messaging">Messaging &amp; calls</string>
+    <string name="default_app_strategy_all">All non-ongoing apps</string>
+    <string name="pet_outer_glow">Focus notification outer glow</string>
+    <string name="pet_outer_glow_summary">Add outer glow to separate pet island and focus notification</string>
+    <string name="hotspot_island">Hotspot Island</string>
+    <string name="ext_hotspot_summary">Hotspot status, clients &amp; traffic (%1$s)</string>
+    <string name="ext_hotspot_enable">Enable Hotspot Island</string>
+    <string name="ext_hotspot_enable_summary">Show connected clients, speed, or session traffic when hotspot is active</string>
+    <string name="ext_hotspot_show_when_empty">Show when no devices connected</string>
+    <string name="ext_hotspot_show_when_empty_summary">Keep the hotspot island visible even with 0 connected clients</string>
+    <string name="ext_hotspot_left_mode">Left content</string>
+    <string name="ext_hotspot_right_mode">Right content</string>
+    <string name="ext_hotspot_mode_clients">Connected clients</string>
+    <string name="ext_hotspot_mode_speed">Live speed</string>
+    <string name="ext_hotspot_mode_traffic">Session traffic</string>
+    <string name="ext_hotspot_icon_color">Hotspot icon color</string>
+    <string name="duo_island_mode">Duo Island mode</string>
+    <string name="duo_island_mode_summary">Show time on the left and a contrast-adapted battery ring on the right (red below 10%)</string>
 </resources>

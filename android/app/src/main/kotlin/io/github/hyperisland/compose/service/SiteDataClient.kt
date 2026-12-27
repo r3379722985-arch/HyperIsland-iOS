@@ -3,8 +3,6 @@ package io.github.hyperisland.compose.service
 import android.content.Context
 import io.github.hyperisland.BuildConfig
 import io.github.hyperisland.compose.data.ChangelogFeed
-import io.github.hyperisland.compose.data.Donor
-import io.github.hyperisland.compose.data.DonorBoard
 import io.github.hyperisland.compose.data.ReleaseEntry
 import io.github.hyperisland.compose.data.ReleaseSection
 import io.github.hyperisland.compose.data.SiteDataResult
@@ -20,9 +18,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * 站点静态数据客户端：更新日志与捐赠名单。
+ * 站点静态数据客户端：更新日志。
  *
- * 数据是文档站在**构建期**从 `CHANGELOG.md` / `donors.json` 编译出来的普通 JSON
+ * 数据是文档站在**构建期**从 `CHANGELOG.md` 编译出来的普通 JSON
  * （见 `scripts/gen-site-data.mjs`），所以这里不需要任何后端、鉴权或证书逻辑。
  *
  * 读取顺序固定为「文件缓存 → 内置 assets 基线 → 网络」：
@@ -41,7 +39,6 @@ internal object SiteDataClient {
     private const val CACHE_PREFS = "HyperIslandSiteData"
     private const val ASSET_DIR = "site-data"
     private const val CHANGELOG_FILE = "changelog.json"
-    private const val DONORS_FILE = "donors.json"
 
     /** 缓存多久算「够新」：进入页面时不超过这个时长就不再打扰网络。 */
     private const val STALE_AFTER_MILLIS = 6 * 60 * 60 * 1000L
@@ -50,11 +47,6 @@ internal object SiteDataClient {
         context: Context,
         force: Boolean = false,
     ): SiteDataResult<ChangelogFeed> = load(context, CHANGELOG_FILE, force, ::parseChangelog)
-
-    suspend fun loadDonors(
-        context: Context,
-        force: Boolean = false,
-    ): SiteDataResult<DonorBoard> = load(context, DONORS_FILE, force, ::parseDonorBoard)
 
     private suspend fun <T> load(
         context: Context,
@@ -185,29 +177,6 @@ internal object SiteDataClient {
             sections += ReleaseSection(title = item.text("title"), items = items)
         }
         return sections
-    }
-
-    private fun parseDonorBoard(body: String): DonorBoard {
-        val root = JSONObject(body)
-        val array = root.optJSONArray("donors")
-        val donors = ArrayList<Donor>(array?.length() ?: 0)
-        if (array != null) {
-            for (index in 0 until array.length()) {
-                val item = array.optJSONObject(index) ?: continue
-                donors += Donor(
-                    name = item.text("name"),
-                    amount = item.text("amount"),
-                    date = item.text("date"),
-                    message = item.text("message"),
-                )
-            }
-        }
-        return DonorBoard(
-            generatedAt = root.text("generatedAt"),
-            count = root.optInt("count", donors.size),
-            total = root.text("total"),
-            donors = donors,
-        )
     }
 }
 

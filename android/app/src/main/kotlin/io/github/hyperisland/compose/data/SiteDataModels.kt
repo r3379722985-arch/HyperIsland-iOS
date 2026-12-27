@@ -56,26 +56,6 @@ internal data class ChangelogFeed(
     val newest: ReleaseEntry? get() = releases.firstOrNull()
 }
 
-internal data class Donor(
-    val name: String,
-    val amount: String,
-    val date: String,
-    val message: String,
-)
-
-internal data class DonorBoard(
-    val generatedAt: String,
-    val count: Int,
-    val total: String,
-    val donors: List<Donor>,
-) {
-    /**
-     * 网页是时间正序（老 → 新），App 反过来：进来先看到最近谁支持了。
-     * 只在展示层反转，模型保持与服务端一致，避免两端口径打架。
-     */
-    val recentFirst: List<Donor> get() = donors.asReversed()
-}
-
 /** 数据来源是缓存 / 内置基线时为 true，用于在页面顶部提示「可能不是最新」。 */
 internal data class SiteDataResult<T>(
     val data: T?,

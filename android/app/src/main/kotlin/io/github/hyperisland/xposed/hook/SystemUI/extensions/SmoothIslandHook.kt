@@ -39,12 +39,11 @@ object SmoothIslandHook : BaseHook() {
     private const val TAG = "HyperIsland[SmoothIsland]"
     private const val KEY_ENABLED = "pref_smooth_island"
     private const val KEY_SMOOTHING = "pref_smooth_island_smoothing"
-    private const val DEFAULT_SMOOTHING = 0.8f
-    private const val MIN_SMOOTHING = 0.0f
-    private const val MAX_SMOOTHING = 1.0f
+    private const val DEFAULT_SMOOTHING = SmoothIslandMath.DEFAULT_SMOOTHING
+    private const val MIN_SMOOTHING = SmoothIslandMath.MIN_SMOOTHING
+    private const val MAX_SMOOTHING = SmoothIslandMath.MAX_SMOOTHING
     private const val MAX_PATH_CACHE_SIZE = 32
     private const val MIN_SMOOTH_RADIUS = 4f
-    private const val CAPSULE_RADIUS_TOLERANCE = 1.5f
 
     private const val BACKGROUND_VIEW_CLASS =
         "miui.systemui.dynamicisland.DynamicIslandBackgroundView"
@@ -199,20 +198,26 @@ object SmoothIslandHook : BaseHook() {
                 }
             }
             val height = bounds.height()
-            if (height > 10 && outline.radius >= MIN_SMOOTH_RADIUS &&
-                outline.radius >= height / 2f - CAPSULE_RADIUS_TOLERANCE
-            ) {
-                if (os4OfficialSmoothMode) disableOfficialSmoothCorner(target)
-                outline.setPath(
-                    createSmoothPath(
-                        bounds.left.toFloat(),
-                        bounds.top.toFloat(),
-                        bounds.right.toFloat(),
-                        bounds.bottom.toFloat(),
-                        min(outline.radius, height / 2f),
-                    ),
+            if (height > 10 && outline.radius >= MIN_SMOOTH_RADIUS) {
+                val effective = SmoothIslandMath.computeEffectiveCorner(
+                    bounds.width().toFloat(),
+                    height.toFloat(),
+                    outline.radius,
+                    smoothing,
                 )
-                return true
+                if (effective != null) {
+                    if (os4OfficialSmoothMode) disableOfficialSmoothCorner(target)
+                    outline.setPath(
+                        createSmoothPath(
+                            bounds.left.toFloat(),
+                            bounds.top.toFloat(),
+                            bounds.right.toFloat(),
+                            bounds.bottom.toFloat(),
+                            effective,
+                        ),
+                    )
+                    return true
+                }
             }
         }
         return false
@@ -283,18 +288,30 @@ object SmoothIslandHook : BaseHook() {
         top: Float,
         right: Float,
         bottom: Float,
-        radius: Float,
+        effective: SmoothIslandMath.EffectiveCorner,
     ): Path {
         val width = right - left
         val height = bottom - top
         if (width <= 0 || height <= 0) return Path()
-        val path = Path(getBasePath(width, height, radius))
+        val path = Path(getBasePathForEffective(width, height, effective.radius, effective.smoothing))
         path.offset(left + width / 2f, top + height / 2f)
         return path
     }
 
     private fun getBasePath(width: Float, height: Float, radius: Float): Path {
-        val key = ShapeKey(width, height, radius, smoothing)
+        val effective = SmoothIslandMath.computeEffectiveCorner(width, height, radius, smoothing)
+        val effRadius = effective?.radius ?: radius.coerceIn(0f, min(width, height) / 2f)
+        val effSmoothing = effective?.smoothing ?: 0f
+        return getBasePathForEffective(width, height, effRadius, effSmoothing)
+    }
+
+    private fun getBasePathForEffective(
+        width: Float,
+        height: Float,
+        effRadius: Float,
+        effSmoothing: Float,
+    ): Path {
+        val key = ShapeKey(width, height, effRadius, effSmoothing)
         synchronized(pathCache) {
             pathCache[key]?.let { return it }
         }
@@ -308,8 +325,8 @@ object SmoothIslandHook : BaseHook() {
                 -halfWidth, halfHeight,
             ),
             rounding = CornerRounding(
-                radius = radius.coerceIn(0f, min(halfWidth, halfHeight)),
-                smoothing = smoothing,
+                radius = effRadius.coerceIn(0f, min(halfWidth, halfHeight)),
+                smoothing = effSmoothing.coerceIn(0f, 1f),
             ),
             centerX = 0f,
             centerY = 0f,
@@ -341,7 +358,10 @@ object SmoothIslandHook : BaseHook() {
             val bodyHeight = (bottom - top) - (2f * boundsOutset)
             val bodyRadius = min(drawable.cornerRadius, bodyHeight / 2f)
             if (bodyRadius < MIN_SMOOTH_RADIUS) return false
-            if (bodyRadius < (bodyHeight / 2f) - CAPSULE_RADIUS_TOLERANCE) return false
+            val bodyWidth = (right - left) - (2f * boundsOutset)
+            if (SmoothIslandMath.computeEffectiveCorner(bodyWidth, bodyHeight, bodyRadius, smoothing) == null) {
+                return false
+            }
             val radius = min(bodyRadius + (boundsOutset - halfStroke), height / 2f)
             val path = getBasePath(width, height, radius)
             val drawableAlpha = drawable.alpha

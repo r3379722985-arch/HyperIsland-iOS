@@ -4,6 +4,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import io.github.hyperisland.utils.IslandBehaviorConfig
+import io.github.hyperisland.xposed.ConfigManager
 import io.github.hyperisland.xposed.hook.BaseHook
 import io.github.hyperisland.xposed.hook.SystemUI.behavior.threeisland.DebugLog
 import io.github.hyperisland.xposed.hook.SystemUI.behavior.threeisland.ThreeIslandPreferences
@@ -38,6 +39,9 @@ internal object ThreeIslandStyleHook : BaseHook() {
     override fun onInit(module: XposedModule, param: PackageLoadedParam) {
         this.module = module
         baseLoader = WeakReference(param.defaultClassLoader)
+        ConfigManager.addChangeListener(IslandBehaviorConfig.BALANCE_AUTO_FILL_KEY) {
+            main.post { active?.refreshAll() }
+        }
         onConfigChanged()
     }
 
@@ -95,6 +99,10 @@ internal object ThreeIslandStyleHook : BaseHook() {
                     }.onFailure { DebugLog.w(OWNER, "three-island contract unavailable", it) }
                 }
             }
+        }
+
+        fun refreshAll() {
+            bindings.forEach(Binding::triggerRefresh)
         }
 
         override fun close() {
@@ -155,6 +163,8 @@ internal object ThreeIslandStyleHook : BaseHook() {
             runtime.sessions[owner]?.let(::restore)
             runtime.sessions.remove(owner)
         }
+
+        fun triggerRefresh() = refreshSettings()
 
         private fun refreshSettings() {
             main.removeCallbacks(refresh)

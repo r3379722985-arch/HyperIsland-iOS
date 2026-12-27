@@ -2,6 +2,7 @@ package io.github.hyperisland.xposed.hook
 
 import io.github.hyperisland.xposed.diagnostics.profiledHook
 
+import android.annotation.SuppressLint
 import android.app.Application
 import android.content.Context
 import io.github.hyperisland.utils.HyperOsVersionUtil
@@ -18,21 +19,31 @@ object TempHiddenBehaviorHook : BaseHook() {
     private const val TAG = "HyperIsland[TempHiddenBehavior]"
     private const val WINDOW_VIEW_CONTROLLER_CLASS =
         "miui.systemui.dynamicisland.window.DynamicIslandWindowViewController"
+    private const val PREF_ENABLED = "pref_temp_hide_behavior_enabled"
     private const val PREF_LANDSCAPE_DISABLE_FULLSCREEN =
         "pref_temp_hide_fullscreen_landscape_disable"
 
     private val hookedClassLoaders = ConcurrentHashMap.newKeySet<Int>()
+    private val discoveredControllers = ConcurrentHashMap<Int, Class<*>>()
+    private val sceneHooksByController = ConcurrentHashMap<Int, TempHideSceneHook>()
+    private val hookedBaseControllers = ConcurrentHashMap.newKeySet<Int>()
+    private val hookedCustomControllers = ConcurrentHashMap.newKeySet<Int>()
     private val invokingWithFilteredArgs = ThreadLocal.withInitial { false }
 
-    private var appContext: Context? = null
-    private var customizeHiding = false
-    private var useLegacySceneHiding = false
+    @Volatile private var appContext: Context? = null
+    @Volatile private var customizeHiding = false
+    @Volatile private var moduleRef: XposedModule? = null
+    @Volatile private var paramRef: PackageLoadedParam? = null
+    @Volatile private var appCreateHooked = false
 
     override fun getTag() = TAG
 
     override fun onInit(module: XposedModule, param: PackageLoadedParam) {
-        customizeHiding = ConfigManager.getBoolean("pref_temp_hide_behavior_enabled", false)
-        useLegacySceneHiding = customizeHiding && HyperOsVersionUtil.getMajorVersion() == 3
+        moduleRef = module
+        paramRef = param
+        customizeHiding = ConfigManager.getBoolean(PREF_ENABLED, false)
+        ConfigManager.addChangeListener(PREF_ENABLED) { onCustomizeHidingChanged() }
+        customizeHiding = ConfigManager.getBoolean(PREF_ENABLED, false)
         if (customizeHiding) hookApplicationOnCreate(module, param)
         runCatching { LockscreenNotificationShade.install(module, param.defaultClassLoader) }
             .onFailure { logFailureOnce(module, "lockscreen-notification-shade") {
@@ -45,7 +56,25 @@ object TempHiddenBehaviorHook : BaseHook() {
         ) { classLoader -> hookClasses(module, classLoader) }
     }
 
+    private fun onCustomizeHidingChanged() {
+        val enabled = ConfigManager.getBoolean(PREF_ENABLED, false)
+        customizeHiding = enabled
+        if (!enabled) return
+        val module = moduleRef ?: return
+        paramRef?.let { hookApplicationOnCreate(module, it) }
+        discoveredControllers.values.forEach { clazz ->
+            installCustomizeHidingHooks(module, clazz)
+        }
+    }
+
     private fun hookApplicationOnCreate(module: XposedModule, param: PackageLoadedParam) {
+        synchronized(this) {
+            if (appCreateHooked) {
+                if (appContext == null) appContext = resolveAppContext()
+                return
+            }
+            appCreateHooked = true
+        }
         try {
             val method = param.defaultClassLoader
                 .loadClass("android.app.Application")
@@ -62,6 +91,20 @@ object TempHiddenBehaviorHook : BaseHook() {
         } catch (e: Throwable) {
             logError(module, "Application.onCreate hook failed: ${e.message}")
         }
+        if (appContext == null) {
+            appContext = resolveAppContext()
+        }
+    }
+
+    @SuppressLint("PrivateApi")
+    private fun resolveAppContext(): Context? {
+        appContext?.let { return it }
+        return runCatching {
+            val app = Class.forName("android.app.ActivityThread")
+                .getMethod("currentApplication")
+                .invoke(null) as? Application
+            app?.applicationContext
+        }.getOrNull()?.also { appContext = it }
     }
 
     private fun hookClasses(module: XposedModule, classLoader: ClassLoader) {
@@ -75,26 +118,50 @@ object TempHiddenBehaviorHook : BaseHook() {
     private fun hookWindowViewController(module: XposedModule, classLoader: ClassLoader): Boolean {
         val clazz = runCatching { classLoader.loadClass(WINDOW_VIEW_CONTROLLER_CLASS) }.getOrNull()
             ?: return false
+        val classId = System.identityHashCode(clazz)
+        discoveredControllers[classId] = clazz
         var count = 0
-        if (customizeHiding) {
-            hookStatusBarAppearance(module, clazz) { count++ }
-            hookBooleanMethod(module, clazz, "screenPinningActive", HideBehavior.SCREEN_PINNING) { count++ }
-            hookCanEnterAppState(module, clazz) { count++ }
+        if (hookedBaseControllers.add(classId)) {
+            runCatching {
+                val scenes = sceneHooksByController.computeIfAbsent(classId) {
+                    TempHideSceneHook(clazz) { customizeHiding }
+                }
+                count += scenes.installBase(module)
+            }.onFailure {
+                hookedBaseControllers.remove(classId)
+                logError(module, "scene hooks unavailable: ${it.message}")
+            }
         }
-        if (useLegacySceneHiding) {
+        if (customizeHiding) {
+            count += installCustomizeHidingHooks(module, clazz)
+        }
+        log(module) { "hooked windowViewController temp hide methods=$count" }
+        return count > 0 || hookedBaseControllers.contains(classId)
+    }
+
+    private fun installCustomizeHidingHooks(module: XposedModule, clazz: Class<*>): Int {
+        val classId = System.identityHashCode(clazz)
+        if (!hookedCustomControllers.add(classId)) return 0
+        var count = 0
+        hookStatusBarAppearance(module, clazz) { count++ }
+        hookBooleanMethod(module, clazz, "screenPinningActive", HideBehavior.SCREEN_PINNING) { count++ }
+        hookCanEnterAppState(module, clazz) { count++ }
+        val isLegacyOs3 = HyperOsVersionUtil.getMajorVersion() == 3
+        if (isLegacyOs3) {
             // OS3 consumes the raw panel state for both island visibility and the touch region.
             hookBooleanMethod(module, clazz, "lockScreen", HideBehavior.SCREEN_LOCKED) { count++ }
             hookBooleanMethod(module, clazz, "notificationAppearance", HideBehavior.NOTIFICATION_CENTER) { count++ }
             hookLegacyNotificationPanelHeight(module, clazz) { count++ }
+        } else {
+            runCatching {
+                val scenes = sceneHooksByController.computeIfAbsent(classId) {
+                    TempHideSceneHook(clazz) { customizeHiding }
+                }
+                count += scenes.installCustomizeHiding(module)
+            }.onFailure { logError(module, "scene hiding hooks unavailable: ${it.message}") }
         }
-        val customizeSceneHiding = customizeHiding && !useLegacySceneHiding
-        runCatching {
-            val scenes = TempHideSceneHook(clazz)
-            count += scenes.install(module, customizeSceneHiding)
-            if (customizeSceneHiding) count += scenes.installAutoExpandWithHiding(module)
-        }.onFailure { logError(module, "scene hooks unavailable: ${it.message}") }
-        log(module) { "hooked windowViewController temp hide methods=$count" }
-        return count > 0
+        log(module) { "installed customize hiding hooks count=$count legacyOs3=$isLegacyOs3" }
+        return count
     }
 
     private fun hookCanEnterAppState(
@@ -109,6 +176,7 @@ object TempHiddenBehaviorHook : BaseHook() {
             }
             .forEach { method ->
                 module.profiledHook("TempHiddenBehaviorHook", method).intercept { chain ->
+                    if (!customizeHiding) return@intercept chain.proceed()
                     val enabled = HideBehavior.FOREGROUND_APP.enabled()
                     log(module) { "${clazz.simpleName}.canEnterAppState enabled=$enabled blocked=${!enabled}" }
                     if (enabled) chain.proceed() else false
@@ -128,7 +196,7 @@ object TempHiddenBehaviorHook : BaseHook() {
             .filter { it.name == methodName && it.parameterCount == 1 && it.parameterTypes[0] == Boolean::class.javaPrimitiveType }
             .forEach { method ->
                 module.profiledHook("TempHiddenBehaviorHook", method).intercept { chain ->
-                    if (invokingWithFilteredArgs.get() == true) return@intercept chain.proceed()
+                    if (!customizeHiding || invokingWithFilteredArgs.get() == true) return@intercept chain.proceed()
                     // 模块自己发起的临时隐藏（例如截屏时隐藏超级岛）不受场景开关约束，直接放行。
                     if (TempHideOverride.isActive()) return@intercept chain.proceed()
                     val original = chain.args.getOrNull(0)
@@ -156,7 +224,7 @@ object TempHiddenBehaviorHook : BaseHook() {
         module.profiledHook("TempHiddenBehaviorHook", method).intercept { chain ->
             val height = chain.args.getOrNull(0) as? Float
             val threshold = chain.args.getOrNull(1) as? Float
-            if (invokingWithFilteredArgs.get() == true || TempHideOverride.isActive() ||
+            if (!customizeHiding || invokingWithFilteredArgs.get() == true || TempHideOverride.isActive() ||
                 height == null || height <= 0f || threshold == null || HideBehavior.NOTIFICATION_CENTER.enabled()
             ) {
                 chain.proceed()
@@ -176,7 +244,7 @@ object TempHiddenBehaviorHook : BaseHook() {
             .filter { it.name == "statusBarAppearance" && it.parameterCount == 1 && it.parameterTypes[0] == Boolean::class.javaPrimitiveType }
             .forEach { method ->
                 module.profiledHook("TempHiddenBehaviorHook", method).intercept { chain ->
-                    if (invokingWithFilteredArgs.get() == true) return@intercept chain.proceed()
+                    if (!customizeHiding || invokingWithFilteredArgs.get() == true) return@intercept chain.proceed()
                     // 模块自己发起的临时隐藏（例如截屏时隐藏超级岛）不受场景开关约束，直接放行。
                     if (TempHideOverride.isActive()) return@intercept chain.proceed()
                     val original = chain.args.getOrNull(0) as? Boolean
@@ -187,7 +255,7 @@ object TempHiddenBehaviorHook : BaseHook() {
                     )
                     val interceptionCandidate = original == true && !fullscreenEnabled
                     val isLandscape = interceptionCandidate && landscapeDisable &&
-                        appContext?.let(SceneBehavior::isLandscape) == true
+                        resolveAppContext()?.let(SceneBehavior::isLandscape) == true
                     val blocked = interceptionCandidate && !isLandscape
                     if (blocked) {
                         invokeWithFilteredArgs(method, chain.thisObject, false)

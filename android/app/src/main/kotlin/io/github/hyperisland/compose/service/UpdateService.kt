@@ -14,7 +14,10 @@ internal data class AppUpdate(
 )
 
 internal object UpdateService {
+    fun isForkBuild(version: String): Boolean = version.contains('-')
+
     suspend fun fetchIfNewer(currentVersion: String): AppUpdate? = withContext(Dispatchers.IO) {
+        if (isForkBuild(currentVersion)) return@withContext null
         val connection = (URL(LATEST_RELEASE_API).openConnection() as HttpURLConnection).apply {
             connectTimeout = NETWORK_TIMEOUT_MILLIS
             readTimeout = NETWORK_TIMEOUT_MILLIS

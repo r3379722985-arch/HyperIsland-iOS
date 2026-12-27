@@ -362,8 +362,23 @@ object GenericProgressHook : BaseHook() {
             }
 
             if (!isHyperIslandProxy) {
-                val allowedChannels = loadWhitelist(module)[pkg] ?: return
-                if (allowedChannels.isNotEmpty() && channelId !in allowedChannels) return
+                val allowedChannels = loadWhitelist(module)[pkg]
+                if (allowedChannels != null) {
+                    if (allowedChannels.isNotEmpty() && channelId !in allowedChannels) return
+                } else {
+                    val defaultStrategy = ConfigManager.getString("pref_default_app_island_strategy", "manual")
+                    val isOngoing = (notif.flags and Notification.FLAG_ONGOING_EVENT) != 0
+                    val allowedByStrategy = when (defaultStrategy) {
+                        "messaging_only" -> !isOngoing && (
+                            notif.category == Notification.CATEGORY_MESSAGE ||
+                                notif.category == Notification.CATEGORY_SOCIAL ||
+                                notif.category == Notification.CATEGORY_CALL
+                            )
+                        "all_apps" -> !isOngoing && pkg != "android" && pkg != "com.android.systemui"
+                        else -> false
+                    }
+                    if (!allowedByStrategy) return
+                }
             }
 
             val sceneDecision = SceneBehavior.resolve(

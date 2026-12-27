@@ -56,9 +56,13 @@ internal data class PrivacyIslandOptions(
     val mode: PrivacyIslandMode = PrivacyIslandMode.ATTACHED,
     val autoYield: Boolean = false,
     val dotGeometry: PrivacyDotGeometry = PrivacyDotGeometry.DEFAULT,
+    val takeoverDurationSeconds: Int = DEFAULT_TAKEOVER_DURATION_SECONDS,
 ) {
     val autoYieldEnabled: Boolean
         get() = mode == PrivacyIslandMode.INDEPENDENT && autoYield
+
+    val takeoverDurationMs: Long
+        get() = takeoverDurationSeconds.coerceIn(TAKEOVER_DURATION_RANGE) * 1000L
 
     fun movePermissionName(side: PrivacyIslandSide): PrivacyIslandOptions = copy(
         permissionNameSide = side,
@@ -97,18 +101,24 @@ internal data class PrivacyIslandOptions(
         add(iconSide.storageValue)
         add(dotScope.storageValue)
         add(mode.storageValue)
-        if (autoYield || dotGeometry != PrivacyDotGeometry.DEFAULT) add(autoYield.toString())
-        if (dotGeometry != PrivacyDotGeometry.DEFAULT) {
+        val hasGeometry = dotGeometry != PrivacyDotGeometry.DEFAULT
+        val clampedDuration = takeoverDurationSeconds.coerceIn(TAKEOVER_DURATION_RANGE)
+        val hasDuration = clampedDuration != DEFAULT_TAKEOVER_DURATION_SECONDS
+        if (autoYield || hasGeometry || hasDuration) add(autoYield.toString())
+        if (hasGeometry || hasDuration) {
             add(listOf(dotGeometry.offsetXDp, dotGeometry.offsetYDp, dotGeometry.sizePercent).joinToString(","))
         }
+        if (hasDuration) add(clampedDuration.toString())
     }.joinToString("|")
 
     companion object {
         const val ENABLED_KEY = "pref_keep_island_privacy_hint"
         const val KEY = "pref_keep_island_privacy_options"
+        const val DEFAULT_TAKEOVER_DURATION_SECONDS = 4
+        val TAKEOVER_DURATION_RANGE = 2..15
 
         fun decode(raw: String): PrivacyIslandOptions {
-            val values = raw.split('|', limit = 9)
+            val values = raw.split('|', limit = 10)
             fun side(index: Int, fallback: PrivacyIslandSide): PrivacyIslandSide =
                 PrivacyIslandSide.entries.firstOrNull { it.storageValue == values.getOrNull(index) }
                     ?: fallback
@@ -137,6 +147,8 @@ internal data class PrivacyIslandOptions(
                     sizePercent = geometry?.getOrNull(2)?.toIntOrNull()?.coerceIn(PrivacyDotGeometry.SIZE_RANGE)
                         ?: PrivacyDotGeometry.DEFAULT_SIZE,
                 ),
+                takeoverDurationSeconds = values.getOrNull(9)?.toIntOrNull()
+                    ?.coerceIn(TAKEOVER_DURATION_RANGE) ?: DEFAULT_TAKEOVER_DURATION_SECONDS,
             )
         }
     }

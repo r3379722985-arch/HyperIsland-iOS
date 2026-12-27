@@ -178,6 +178,9 @@ internal val ConfigSectionGroups: List<ConfigSection> = listOf(
                 exactKeys = listOf(
                     "pref_island_outline_mode",
                     "pref_focus_outline_mode",
+                    "pref_island_outline_style",
+                    "pref_island_outline_width_tenths",
+                    "pref_island_outline_alpha",
                     "pref_small_island_glow",
                     "pref_outer_glow_range",
                     "pref_outer_glow_single_color",
@@ -203,6 +206,7 @@ internal val ConfigSectionGroups: List<ConfigSection> = listOf(
                     "pref_island_indicator_gap",
                     "pref_island_indicator_angle",
                     "pref_island_indicator_width",
+                    "pref_island_balance_auto_fill",
                 ),
             ),
         ),
@@ -260,6 +264,7 @@ internal val ConfigSectionGroups: List<ConfigSection> = listOf(
     ConfigSection(
         id = "default_config",
         titleRes = R.string.default_config,
+        exactKeys = listOf("pref_default_app_island_strategy"),
         keyPrefixes = listOf("pref_default_"),
     ),
     ConfigSection(
@@ -270,6 +275,7 @@ internal val ConfigSectionGroups: List<ConfigSection> = listOf(
     ConfigSection(
         id = "keep_island",
         titleRes = R.string.always_on_island,
+        exactKeys = listOf("pref_keep_island_duo_mode"),
         keyPrefixes = listOf("pref_keep_island_"),
         excludedKeys = setOf(PrivacyIslandOptions.ENABLED_KEY, PrivacyIslandOptions.KEY),
     ),
@@ -283,6 +289,8 @@ internal val ConfigSectionGroups: List<ConfigSection> = listOf(
             CatDenSettings.EXPANDABLE,
             CatDenSettings.FIXED_WIDTH_ENABLED,
             CatDenSettings.FIXED_WIDTH,
+            CatDenSettings.OUTER_GLOW,
+            CatDenSettings.OUTER_GLOW_COLOR,
             CatDenSettings.SHOW_IN_BOTTOM_BAR,
         ),
     ),
@@ -337,6 +345,18 @@ internal val ConfigSectionGroups: List<ConfigSection> = listOf(
                         id = "ext_privacy_island",
                         titleRes = R.string.keep_island_privacy_hint,
                         exactKeys = listOf(PrivacyIslandOptions.ENABLED_KEY, PrivacyIslandOptions.KEY),
+                    ),
+                    ConfigSection(
+                        id = "ext_hotspot_island",
+                        titleRes = R.string.hotspot_island,
+                        keyPrefixes = listOf("pref_hotspot_"),
+                        exactKeys = listOf(
+                            "pref_hotspot_island",
+                            "pref_hotspot_show_when_empty",
+                            "pref_hotspot_left_mode",
+                            "pref_hotspot_right_mode",
+                            "pref_hotspot_icon_color",
+                        ),
                     ),
                 ),
             ),
@@ -401,6 +421,15 @@ internal val ConfigSectionGroups: List<ConfigSection> = listOf(
                         titleRes = R.string.ext_lockscreen_negative_page,
                         keyPrefixes = listOf("pref_lockscreen_negative_page_"),
                         exactKeys = listOf("pref_lockscreen_device_center"),
+                    ),
+                    ConfigSection(
+                        id = "ext_status_bar_custom",
+                        titleRes = R.string.ext_status_bar_custom_section,
+                        exactKeys = listOf(
+                            "pref_status_bar_hide_all",
+                            "pref_status_bar_icon_scale",
+                            "pref_status_bar_icon_offset_x",
+                        ),
                     ),
                 ),
             ),

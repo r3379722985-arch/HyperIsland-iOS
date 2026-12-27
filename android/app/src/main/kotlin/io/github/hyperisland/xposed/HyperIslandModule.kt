@@ -28,6 +28,8 @@ import io.github.hyperisland.xposed.hook.SystemUI.extensions.BluetoothIslandHook
 import io.github.hyperisland.xposed.hook.SystemUI.extensions.HeartRateIslandHook
 import io.github.hyperisland.xposed.hook.SystemUI.extensions.ChargeIslandHook
 import io.github.hyperisland.xposed.hook.SystemUI.extensions.MusicIslandSpectrumHook
+import io.github.hyperisland.xposed.hook.SystemUI.extensions.HotspotIslandHook
+import io.github.hyperisland.xposed.hook.SystemUI.StatusBarCustomHook
 import io.github.hyperisland.xposed.hook.SystemUI.extensions.ScreenshotTempHideHook
 import io.github.hyperisland.xposed.hook.SystemUI.extensions.HomeAssistantIslandHook
 import io.github.hyperisland.xposed.hook.Screenshot.ScreenshotSignalHook
@@ -36,6 +38,11 @@ import io.github.hyperisland.xposed.hook.FocusNotifStatusBarIconHook
 import io.github.hyperisland.xposed.hook.IslandMiniBarHook
 import io.github.hyperisland.xposed.hook.NotificationMiniBarHook
 import io.github.hyperisland.xposed.hook.FocusNotificationTextColorHook
+import android.annotation.SuppressLint
+import android.app.Application
+import android.app.KeyguardManager
+import android.os.PowerManager
+import io.github.hyperisland.xposed.hook.SystemUI.extensions.FaceUnlockFocusController
 import io.github.hyperisland.xposed.hook.SystemUI.extensions.FaceUnlockStateHook
 import io.github.hyperisland.xposed.hook.SystemUI.lockscreen.LockscreenFaceUnlockUiHook
 import io.github.hyperisland.xposed.hook.SystemUI.extensions.KeyguardUnlockStateHook
@@ -77,6 +84,7 @@ import io.github.libxposed.api.XposedModuleInterface.PackageLoadedParam
 import io.github.libxposed.api.XposedModule
 import io.github.hyperisland.xposed.utils.HookUtils
 import io.github.hyperisland.xposed.diagnostics.IslandPerformanceMonitor
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * 模块主入口，继承 XposedModule。
@@ -95,11 +103,25 @@ class HyperIslandModule : XposedModule() {
                 IslandPerformanceMonitor.init(this, param)
                 SystemUiEffectLevelHook.init(this, param)
                 HookUtils.initializeLoaderDiagnostics(this, param.defaultClassLoader)
-                if (ConfigManager.getBoolean("pref_face_unlock_island", false)) {
+                initLazyWhenEnabled(
+                    keys = listOf("pref_face_unlock_island"),
+                    isEnabled = { ConfigManager.getBoolean("pref_face_unlock_island", false) },
+                ) {
                     FaceUnlockStateHook.init(this, param)
                     KeyguardUnlockStateHook.init(this, param)
+                    currentSystemUiApplication()?.let { app ->
+                        KeyguardUnlockStateHook.registerScreenReceiver(app)
+                        val locked = app.getSystemService(KeyguardManager::class.java)
+                            ?.isKeyguardLocked == true
+                        val interactive = app.getSystemService(PowerManager::class.java)
+                            ?.isInteractive == true
+                        FaceUnlockFocusController.initialize(app, locked, interactive)
+                    }
                 }
-                if (ConfigManager.getBoolean("pref_hide_lockscreen_face_unlock_icon", false)) {
+                initLazyWhenEnabled(
+                    keys = listOf("pref_hide_lockscreen_face_unlock_icon"),
+                    isEnabled = { ConfigManager.getBoolean("pref_hide_lockscreen_face_unlock_icon", false) },
+                ) {
                     LockscreenFaceUnlockUiHook.init(this, param)
                 }
                 if (LockscreenWidgetPageHook.isNegativePageEnabled()) {
@@ -119,6 +141,7 @@ class HyperIslandModule : XposedModule() {
                 IslandIconColorHook.init(this, param)
                 UnlockAllFocusHook.init(this, param)
                 FocusNotifStatusBarIconHook.init(this, param)
+                StatusBarCustomHook.init(this, param)
                 IslandMiniBarHook.init(this, param)
                 NotificationMiniBarHook.init(this, param)
                 IslandOuterGlowHook.init(this, param)
@@ -144,8 +167,12 @@ class HyperIslandModule : XposedModule() {
                 IslandDimenHook.init(this, param)
                 IslandTopOffsetHook.init(this, param)
                 IslandOutlineHook.init(this, param)
-                if (ConfigManager.getBoolean("pref_temp_hide_behavior_enabled", false) ||
-                    ConfigManager.getBoolean(PREF_ALLOW_LOCKSCREEN_AUTO_EXPAND, false)
+                initLazyWhenEnabled(
+                    keys = listOf("pref_temp_hide_behavior_enabled", PREF_ALLOW_LOCKSCREEN_AUTO_EXPAND),
+                    isEnabled = {
+                        ConfigManager.getBoolean("pref_temp_hide_behavior_enabled", false) ||
+                            ConfigManager.getBoolean(PREF_ALLOW_LOCKSCREEN_AUTO_EXPAND, false)
+                    },
                 ) {
                     TempHiddenBehaviorHook.init(this, param)
                 }
@@ -153,10 +180,16 @@ class HyperIslandModule : XposedModule() {
                 // 始终 init（只为注册配置监听），装不装 Hook 由它自己按开关决定：
                 // 开关关着时一个 Hook 都不注入，打开时再当场补装，省掉一次 SystemUI 重启。
                 ScreenshotTempHideHook.init(this, param)
-                if (ConfigManager.getBoolean("pref_smooth_island", false)) {
+                initLazyWhenEnabled(
+                    keys = listOf("pref_smooth_island"),
+                    isEnabled = { ConfigManager.getBoolean("pref_smooth_island", false) },
+                ) {
                     SmoothIslandHook.init(this, param)
                 }
-                if (ConfigManager.getBoolean("pref_small_island_icon_adjustment", false)) {
+                initLazyWhenEnabled(
+                    keys = listOf("pref_small_island_icon_adjustment"),
+                    isEnabled = { ConfigManager.getBoolean("pref_small_island_icon_adjustment", false) },
+                ) {
                     SmallIslandIconHook.init(this, param)
                 }
                 ToastUiInterceptHook.init(this, param)
@@ -166,34 +199,66 @@ class HyperIslandModule : XposedModule() {
                 ThreeIslandStyleHook.init(this, param)
                 KeepIslandHook.init(this, param)
                 CatIslandHook.init(this, param)
-                val scrollToTopMode = StatusBarScrollToTopMode.fromStoredValue(
-                    ConfigManager.getString(StatusBarScrollToTopMode.KEY, StatusBarScrollToTopMode.SYSTEM.storedValue),
-                )
-                if (scrollToTopMode != StatusBarScrollToTopMode.SYSTEM) {
+                initLazyWhenEnabled(
+                    keys = listOf(StatusBarScrollToTopMode.KEY),
+                    isEnabled = {
+                        StatusBarScrollToTopMode.fromStoredValue(
+                            ConfigManager.getString(
+                                StatusBarScrollToTopMode.KEY,
+                                StatusBarScrollToTopMode.SYSTEM.storedValue,
+                            ),
+                        ) != StatusBarScrollToTopMode.SYSTEM
+                    },
+                ) {
                     StatusBarScrollToTopHook.init(this, param)
                 }
-                if (ConfigManager.getBoolean("pref_wifi_tile_disconnect_only", false)) {
+                initLazyWhenEnabled(
+                    keys = listOf("pref_wifi_tile_disconnect_only"),
+                    isEnabled = { ConfigManager.getBoolean("pref_wifi_tile_disconnect_only", false) },
+                ) {
                     WifiTileDisconnectHook.init(this, param)
                 }
-                // 禁用状态栏隐私圆点：关着时连 init 都不进（零注入）。
-                if (ConfigManager.getBoolean("pref_disable_status_bar_privacy_dot", false)) {
+                initLazyWhenEnabled(
+                    keys = listOf("pref_disable_status_bar_privacy_dot"),
+                    isEnabled = { ConfigManager.getBoolean("pref_disable_status_bar_privacy_dot", false) },
+                ) {
                     PrivacyDotDisableHook.init(this, param)
                 }
-                // 蓝牙解锁提示：与其它拓展一致，关闭时连 init 都不进（零注入、零监听）。
-                if (ConfigManager.getBoolean("pref_disable_bluetooth_unlock_toast", false)) {
+                initLazyWhenEnabled(
+                    keys = listOf("pref_disable_bluetooth_unlock_toast"),
+                    isEnabled = { ConfigManager.getBoolean("pref_disable_bluetooth_unlock_toast", false) },
+                ) {
                     BluetoothUnlockToastHook.init(this, param)
                 }
-                if (ConfigManager.getBoolean("pref_bluetooth_island", false)) {
+                initLazyWhenEnabled(
+                    keys = listOf("pref_bluetooth_island"),
+                    isEnabled = { ConfigManager.getBoolean("pref_bluetooth_island", false) },
+                ) {
                     BluetoothIslandHook.init(this, param)
                 }
-                if (ConfigManager.getBoolean("pref_heart_rate_island", false)) {
+                initLazyWhenEnabled(
+                    keys = listOf("pref_heart_rate_island"),
+                    isEnabled = { ConfigManager.getBoolean("pref_heart_rate_island", false) },
+                ) {
                     HeartRateIslandHook.init(this, param)
                 }
-                if (ConfigManager.getBoolean("pref_charge_island", false)) {
+                initLazyWhenEnabled(
+                    keys = listOf("pref_charge_island"),
+                    isEnabled = { ConfigManager.getBoolean("pref_charge_island", false) },
+                ) {
                     ChargeIslandHook.init(this, param)
                 }
-                if (ConfigManager.getBoolean("pref_music_island_spectrum", false)) {
+                initLazyWhenEnabled(
+                    keys = listOf("pref_music_island_spectrum"),
+                    isEnabled = { ConfigManager.getBoolean("pref_music_island_spectrum", false) },
+                ) {
                     MusicIslandSpectrumHook.init(this, param)
+                }
+                initLazyWhenEnabled(
+                    keys = listOf("pref_hotspot_island"),
+                    isEnabled = { ConfigManager.getBoolean("pref_hotspot_island", false) },
+                ) {
+                    HotspotIslandHook.init(this, param)
                 }
                 // Home Assistant 拓展：不建后台服务，只注入 SystemUI；启用与否在 Hook 内部按配置判断，
                 // 因此总开关无需重启 SystemUI。
@@ -238,6 +303,38 @@ class HyperIslandModule : XposedModule() {
 
         }
     }
+
+    /**
+     * 开关初始关闭时不注入 Hook；运行期通过远程配置或预设开启时按需补装，减少重启 SystemUI 的需要。
+     * BaseHook.init 内部自行捕获异常，此处只保证单次触发；晚到的插件类由各 Hook 内部动态类加载器监听补装。
+     */
+    private fun initLazyWhenEnabled(
+        keys: List<String>,
+        isEnabled: () -> Boolean,
+        initBlock: () -> Unit,
+    ) {
+        val initialized = AtomicBoolean(false)
+        fun tryInit() {
+            if (isEnabled() && initialized.compareAndSet(false, true)) {
+                initBlock()
+            }
+        }
+        tryInit()
+        if (!initialized.get()) {
+            keys.forEach { key ->
+                ConfigManager.addChangeListener(key) { tryInit() }
+            }
+            // 注册监听后再补查一次，避免初始读取与注册监听之间的竞态窗口漏掉变更。
+            tryInit()
+        }
+    }
+
+    @SuppressLint("PrivateApi")
+    private fun currentSystemUiApplication(): Application? = runCatching {
+        Class.forName("android.app.ActivityThread")
+            .getMethod("currentApplication")
+            .invoke(null) as? Application
+    }.getOrNull()
 
     private fun initializeConfigManager() {
         if (!configManagerInitialized) {

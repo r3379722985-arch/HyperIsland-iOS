@@ -181,7 +181,10 @@ object StatusBarTextColorHook : BaseHook() {
                         publishEffectiveTint()
                         null
                     }
-                    "onDarkChangedWithContrast" -> null
+                    "onDarkChangedWithContrast" -> {
+                        if (args != null && args.size >= 3) updateDarkState(args)
+                        null
+                    }
                     "hashCode" -> System.identityHashCode(proxy)
                     "equals" -> proxy === args?.getOrNull(0)
                     "toString" -> "HyperIslandDarkReceiver"
@@ -250,6 +253,13 @@ object StatusBarTextColorHook : BaseHook() {
     private fun asRectList(value: Any?, fallback: List<Rect> = emptyList()): List<Rect> =
         (value as? List<*>)?.let { it as List<Rect> } ?: fallback
 
+    @Volatile private var lastConfigSignature: Int = 0
+
+    private fun currentConfigSignature(): Int {
+        val cfg = Resources.getSystem().configuration
+        return (cfg.orientation shl 16) xor (cfg.uiMode and 0x30)
+    }
+
     private fun publishEffectiveTint() {
         if (IslandUiStateSource.isPanelInteractionActive()) return
         val tint = when {
@@ -258,7 +268,10 @@ object StatusBarTextColorHook : BaseHook() {
             darkIntensity > 0f -> darkColor
             else -> lightColor
         }
-        if (latestTint == tint) return
+        val configSig = currentConfigSignature()
+        val configChanged = configSig != lastConfigSignature
+        lastConfigSignature = configSig
+        if (latestTint == tint && !configChanged) return
         latestTint = tint
         if (!IslandUiStateSource.isColorFrozen()) scheduleFrameDispatch()
     }
@@ -266,8 +279,9 @@ object StatusBarTextColorHook : BaseHook() {
     /** Uses the fixed camera/island center, so expanding card width cannot cross an area edge. */
     private fun isCenterInTintAreas(areas: List<Rect>): Boolean {
         if (areas.isEmpty()) return true
-        val centerX = Resources.getSystem().displayMetrics.widthPixels / 2
-        return areas.any { area -> area.isEmpty || (area.top <= 0 && centerX in area.left until area.right) }
+        val dm = Resources.getSystem().displayMetrics
+        val centerX = dm.widthPixels / 2
+        return areas.any { area -> area.isEmpty || (area.top <= 4 && centerX in area.left until area.right) }
     }
 
     private fun onIslandUiStateChanged() {

@@ -51,6 +51,18 @@ internal const val KEY_LOCKSCREEN_NEGATIVE_PAGE_TITLE = "pref_lockscreen_negativ
 internal const val KEY_WIFI_TILE_DISCONNECT = "pref_wifi_tile_disconnect_only"
 internal const val KEY_DISABLE_BLE_UNLOCK_TOAST = "pref_disable_bluetooth_unlock_toast"
 internal const val KEY_DISABLE_STATUS_BAR_PRIVACY_DOT = "pref_disable_status_bar_privacy_dot"
+internal const val KEY_STATUS_BAR_HIDE_ALL = "pref_status_bar_hide_all"
+internal const val KEY_STATUS_BAR_ICON_SCALE = "pref_status_bar_icon_scale"
+internal const val KEY_STATUS_BAR_ICON_OFFSET_X = "pref_status_bar_icon_offset_x"
+internal const val KEY_HOTSPOT_ISLAND = "pref_hotspot_island"
+internal const val KEY_HOTSPOT_SHOW_WHEN_EMPTY = "pref_hotspot_show_when_empty"
+internal const val KEY_HOTSPOT_LEFT_MODE = "pref_hotspot_left_mode"
+internal const val KEY_HOTSPOT_RIGHT_MODE = "pref_hotspot_right_mode"
+internal const val KEY_HOTSPOT_ICON_COLOR = "pref_hotspot_icon_color"
+internal const val HOTSPOT_MODE_CLIENTS = "clients"
+internal const val HOTSPOT_MODE_SPEED = "speed"
+internal const val HOTSPOT_MODE_TRAFFIC = "traffic"
+internal const val HOTSPOT_MODE_NONE = "none"
 internal const val KEY_MUSIC_ISLAND_SPECTRUM = "pref_music_island_spectrum"
 internal const val KEY_MUSIC_ISLAND_SPECTRUM_COLOR_MODE = "pref_music_island_spectrum_color_mode"
 internal const val KEY_MUSIC_ISLAND_SPECTRUM_GRADIENT_START = "pref_music_island_spectrum_gradient_start"
@@ -72,6 +84,7 @@ internal const val LOCKSCREEN_PAGE_MODE_DEVICE_CENTER = "device_center"
 internal const val LOCKSCREEN_PAGE_MODE_WIDGETS = "widgets"
 internal const val SCREEN_RECORDER_ICON_VOICE_RECORDER = "voice_recorder"
 internal const val SCREEN_RECORDER_ICON_SCREEN_RECORDER = "screen_recorder"
+internal const val SCREEN_RECORDER_ICON_IOS = "ios"
 internal const val SETTINGS_POSITION_TOP = "top"
 internal const val SETTINGS_POSITION_MIDDLE = "middle"
 internal const val SETTINGS_POSITION_BOTTOM = "bottom"
@@ -149,4 +162,5 @@ internal enum class ExtensionSettingsDetail {
     LockscreenNegativePage,
     MusicIslandSpectrum,
     PrivacyIsland,
+    Hotspot,
 }

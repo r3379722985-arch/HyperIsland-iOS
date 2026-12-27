@@ -1,6 +1,7 @@
 package io.github.hyperisland.xposed.hook
 
 import io.github.hyperisland.xposed.utils.WeakMemberCache
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.graphics.Bitmap
 import android.graphics.drawable.Icon
@@ -230,18 +231,31 @@ object DownloadHook : BaseHook() {
                 )
             }
 
-            // 以下快照更新保留去重，避免频繁写入
-            val key = "${pkg}_${tag ?: "null"}_$id"
+            // 以下快照更新保留去重：优先使用可靠 downloadId 建键，避免同任务通知 tag/id 变化导致重复弹岛或不同任务冲突
+            val key = if (extractedDownloadId != null && !isMultiFile) {
+                "${pkg}_dl_$extractedDownloadId"
+            } else {
+                "${pkg}_${tag ?: "null"}_$id"
+            }
             val now = android.os.SystemClock.elapsedRealtime()
             synchronized(processedNotifications) {
                 processedNotifications.entries.removeIf { now - it.value.updatedAt > 10_000L }
-                val previous = processedNotifications.remove(key)
+                val previous = processedNotifications[key]
                 val next = NotificationInfo(progress, isPaused, isComplete, downloadId, now)
+                if (previous != null &&
+                    previous.progress == next.progress &&
+                    previous.paused == next.paused &&
+                    previous.complete == next.complete &&
+                    previous.downloadId == next.downloadId &&
+                    now - previous.updatedAt < 1_500L
+                ) {
+                    return
+                }
+                processedNotifications.remove(key)
                 processedNotifications[key] = next
                 if (processedNotifications.size > 128) {
                     processedNotifications.keys.iterator().also { it.next(); it.remove() }
                 }
-                if (previous?.copy(updatedAt = now) == next) return
                 if (!isComplete) {
                     val snapshot = InProcessController.DownloadNotifSnapshot(
                         notifId = id, notifTag = tag,
@@ -320,6 +334,8 @@ object DownloadHook : BaseHook() {
                                     builder?.extras?.remove(
                                         InProcessController.EXTRA_HAS_TASK_ICON,
                                     )
+                                    // 多任务或无独立缩略图时使旧图标代次失效，防止上一任务异步回调覆盖当前应用图标
+                                    if (item != null) trackIconGeneration(item)
                                 }
                             }
                         } catch (e: Throwable) {
@@ -508,6 +524,7 @@ object DownloadHook : BaseHook() {
 
     // ─── Utility ──────────────────────────────────────────────────────────────
 
+    @SuppressLint("PrivateApi")
     private fun getContext(classLoader: ClassLoader): android.content.Context? {
         return try {
             val at = classLoader.loadClass("android.app.ActivityThread")

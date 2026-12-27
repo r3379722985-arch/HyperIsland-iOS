@@ -74,6 +74,8 @@ import io.github.hyperisland.compose.data.KeepIslandProfile
 import io.github.hyperisland.compose.data.KeepIslandScene
 import io.github.hyperisland.compose.data.KeepIslandSettings
 import io.github.hyperisland.compose.service.KeepIslandService
+import io.github.hyperisland.compose.data.rememberBooleanPreference
+import io.github.hyperisland.utils.DuoIslandBatteryPolicy
 import io.github.hyperisland.utils.IslandWidthTarget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -215,6 +217,19 @@ internal fun KeepIslandPage(
                     icon = null,
                     checked = settings.masterEnabled,
                 ) { update(settings.copy(masterEnabled = it)) }
+                val duoMode = rememberBooleanPreference(prefs, DuoIslandBatteryPolicy.PREF_DUO_ISLAND_ENABLED, false)
+                PreferenceSwitch(
+                    title = stringResource(R.string.duo_island_mode),
+                    summary = stringResource(R.string.duo_island_mode_summary),
+                    icon = null,
+                    checked = duoMode.value,
+                    enabled = settings.masterEnabled,
+                ) {
+                    duoMode.value = it
+                    if (it) prefs.putBoolean(DuoIslandBatteryPolicy.PREF_DUO_ISLAND_ENABLED, true)
+                    else prefs.remove(DuoIslandBatteryPolicy.PREF_DUO_ISLAND_ENABLED)
+                    KeepIslandService.refresh(context)
+                }
                 PreferenceSwitch(
                     title = stringResource(R.string.keep_island_auto_hide),
                     summary = stringResource(R.string.keep_island_auto_hide_summary),

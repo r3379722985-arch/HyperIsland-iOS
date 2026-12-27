@@ -2,7 +2,9 @@ package io.github.hyperisland.xposed.hook.SystemUI.outline
 
 import io.github.hyperisland.xposed.diagnostics.profiledHook
 
+import android.content.res.Resources
 import android.graphics.Canvas
+import kotlin.math.roundToInt
 import android.graphics.Color
 import android.graphics.ColorFilter
 import android.graphics.PixelFormat
@@ -28,6 +30,9 @@ object IslandOutlineHook : BaseHook() {
     private const val TAG = "HyperIsland[IslandOutline]"
     private const val KEY_ISLAND_OUTLINE = "pref_island_outline_mode"
     private const val KEY_FOCUS_OUTLINE = "pref_focus_outline_mode"
+    private const val KEY_OUTLINE_STYLE = "pref_island_outline_style"
+    private const val KEY_OUTLINE_WIDTH_TENTHS = "pref_island_outline_width_tenths"
+    private const val KEY_OUTLINE_ALPHA = "pref_island_outline_alpha"
     private const val CONTENT_VIEW_CLASS =
         "miui.systemui.dynamicisland.window.content.DynamicIslandBaseContentView"
     private const val BACKGROUND_VIEW_CLASS =
@@ -44,6 +49,11 @@ object IslandOutlineHook : BaseHook() {
     private val capturedStockDrawable = ThreadLocal<Drawable>()
     @Volatile private var islandMode = "system"
     @Volatile private var focusMode = "system"
+    @Volatile private var bigIsSoftGlass = false
+    @Volatile private var focusIsSoftGlass = false
+    @Volatile private var outlineStyle = "default"
+    @Volatile private var outlineWidthTenths = 10
+    @Volatile private var outlineAlphaPercent = 35
 
     override fun getTag() = TAG
 
@@ -180,6 +190,7 @@ object IslandOutlineHook : BaseHook() {
         val outline = stock.constantState?.newDrawable()?.mutate() as? GradientDrawable
             ?: return replacement
         outline.setColor(Color.TRANSPARENT)
+        applyCustomStroke(outline)
         return OutlineDrawable(replacement, outline, typeName)
     }
 
@@ -213,7 +224,8 @@ object IslandOutlineHook : BaseHook() {
         capturingStockDrawable.set(true)
         try {
             invokeWithArgs(method, contentView, args)
-            if (modeFor(type == OutlineType.EXPAND) == "hide") {
+            val activeMode = modeFor(type == OutlineType.EXPAND)
+            if (activeMode == "hide") {
                 // setDrawable happens before SystemUI sets the stroke: strip it only after
                 // the complete state/luminance transaction. This OUTER stock shape also
                 // has a stroke_color solid fill (visible as the bounds outset). The actual
@@ -222,6 +234,8 @@ object IslandOutlineHook : BaseHook() {
                     setStroke(0, Color.TRANSPARENT)
                     setColor(Color.TRANSPARENT)
                 }
+            } else if (outlineStyle != "default" && !isSoftGlassFor(type == OutlineType.EXPAND)) {
+                (capturedStockDrawable.get() as? GradientDrawable)?.let(::applyCustomStroke)
             }
             val backgroundView = runCatching { backgroundViewField.get(contentView) }.getOrNull()
             val handledByBlur = IslandBlurRuntime.outerBlurRegistry.updateStockOutline(
@@ -259,7 +273,10 @@ object IslandOutlineHook : BaseHook() {
     }
 
     private fun shouldAlwaysShow(contentView: Any?, isExpandedMethod: Method): Boolean {
-        return modeFor(isExpanded(contentView, isExpandedMethod)) != "system"
+        val expanded = isExpanded(contentView, isExpandedMethod)
+        if (isSoftGlassFor(expanded)) return false
+        val mode = modeFor(expanded)
+        return mode != "system" || outlineStyle != "default"
     }
 
     private fun shouldAlwaysShowForState(
@@ -267,7 +284,10 @@ object IslandOutlineHook : BaseHook() {
         isExpandedMethod: Method,
         state: Any?,
     ): Boolean {
-        return modeFor(isExpandedForState(contentView, isExpandedMethod, state)) != "system"
+        val expanded = isExpandedForState(contentView, isExpandedMethod, state)
+        if (isSoftGlassFor(expanded)) return false
+        val mode = modeFor(expanded)
+        return mode != "system" || outlineStyle != "default"
     }
 
     private fun isExpanded(contentView: Any?, isExpandedMethod: Method): Boolean {
@@ -294,8 +314,27 @@ object IslandOutlineHook : BaseHook() {
         }
     }
 
+    private fun isSoftGlassFor(isExpanded: Boolean): Boolean =
+        if (isExpanded) focusIsSoftGlass else bigIsSoftGlass
+
     private fun isEnabledForState(isExpanded: Boolean): Boolean {
-        return modeFor(isExpanded) == "show"
+        if (isSoftGlassFor(isExpanded)) return false
+        val mode = modeFor(isExpanded)
+        return mode == "show" || (mode == "system" && outlineStyle != "default")
+    }
+
+    private fun applyCustomStroke(drawable: GradientDrawable) {
+        val baseColor = when (outlineStyle) {
+            "subtle_light" -> 0xFFEAF0FF.toInt()
+            "crisp_white" -> Color.WHITE
+            "tinted_dark" -> 0xFF1A1C22.toInt()
+            else -> return
+        }
+        val density = Resources.getSystem().displayMetrics.density
+        val widthPx = ((outlineWidthTenths / 10f) * density).roundToInt().coerceAtLeast(1)
+        val alpha = (outlineAlphaPercent.coerceIn(10, 100) * 255 / 100).coerceIn(1, 255)
+        val strokeColor = Color.argb(alpha, Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor))
+        drawable.setStroke(widthPx, strokeColor)
     }
 
     private fun modeFor(isExpanded: Boolean) = if (isExpanded) focusMode else islandMode
@@ -307,14 +346,20 @@ object IslandOutlineHook : BaseHook() {
     private fun loadConfig() {
         islandMode = readMode(KEY_ISLAND_OUTLINE)
         focusMode = readMode(KEY_FOCUS_OUTLINE)
+        outlineStyle = ConfigManager.getString(KEY_OUTLINE_STYLE, "default")
+            .takeIf { it == "subtle_light" || it == "crisp_white" || it == "tinted_dark" } ?: "default"
+        outlineWidthTenths = ConfigManager.getInt(KEY_OUTLINE_WIDTH_TENTHS, 10).coerceIn(5, 20)
+        outlineAlphaPercent = ConfigManager.getInt(KEY_OUTLINE_ALPHA, 35).coerceIn(10, 100)
         val big = ConfigManager.getString("pref_island_material_big_config", "")
         val expand = if (ConfigManager.getBoolean("pref_island_material_expand_follow_big", true)) {
             big
         } else {
             ConfigManager.getString("pref_island_material_expand_config", "")
         }
-        if (isSoftGlass(big)) islandMode = "system"
-        if (isSoftGlass(expand)) focusMode = "system"
+        bigIsSoftGlass = isSoftGlass(big)
+        focusIsSoftGlass = isSoftGlass(expand)
+        if (bigIsSoftGlass) islandMode = "system"
+        if (focusIsSoftGlass) focusMode = "system"
     }
 
     private fun isSoftGlass(raw: String): Boolean = runCatching {

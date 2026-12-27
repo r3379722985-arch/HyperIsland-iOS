@@ -14,14 +14,19 @@ internal data class ThreeIslandLayout(
             safeLeft: Int = 0, safeRight: Int = 0, rightSmallWidth: Int = smallWidth,
         ): ThreeIslandLayout? {
             if (screenWidth <= 0 || screenHeight <= 0 || smallWidth <= 0 || rightSmallWidth <= 0 || gap < 0 ||
-                clockWidth < 0 || batteryWidth < 0 || minimumBigWidth <= 0) return null
+                clockWidth < 0 || batteryWidth < 0 || minimumBigWidth <= 0 || requestedBigWidth <= 0) return null
             val edge = maxOf(clockWidth, batteryWidth, safeLeft, safeRight).coerceAtLeast(0)
             val available = screenWidth.toLong() - 2L * (edge.toLong() + maxOf(smallWidth, rightSmallWidth) + gap)
             if (available < minimumBigWidth) return null
             val width = minOf(requestedBigWidth.toLong(), available).toInt()
             if (width < minimumBigWidth) return null
             val x = (screenWidth - width) / 2
-            return ThreeIslandLayout(x, width, x - gap - smallWidth, x + width + gap, false, screenWidth)
+            val leftX = x - gap - smallWidth
+            val rightX = x + width + gap
+            if (leftX < safeLeft.coerceAtLeast(0) || rightX + rightSmallWidth > screenWidth - safeRight.coerceAtLeast(0)) {
+                return null
+            }
+            return ThreeIslandLayout(x, width, leftX, rightX, false, screenWidth)
         }
     }
 }

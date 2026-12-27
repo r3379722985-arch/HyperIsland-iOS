@@ -2,118 +2,75 @@
 
 <img src="https://github.com/user-attachments/assets/dc034ec0-90cf-4371-9ab0-132ca2527b32" width="120" height="120" style="border-radius: 24px;" alt="HyperIsland Icon"/>
 
-# HyperIsland
+# HyperIsland-iOS
 
-**为澎湃 OS3/4 打造的超级岛通知增强模块**
+**基于 [1812z/HyperIsland](https://github.com/1812z/HyperIsland) 的澎湃 OS3/4 仿 iOS 灵动岛深度定制分支（GPL-3.0）**
 
-[![GitHub Release](https://img.shields.io/github/v/release/1812z/HyperIsland?style=flat-square&logo=github&color=black)](https://github.com/1812z/HyperIsland/releases)
-![Downloads](https://img.shields.io/github/downloads/1812z/HyperIsland/total?style=flat-square)
-[![License](https://img.shields.io/github/license/1812z/HyperIsland?style=flat-square&color=orange)](LICENSE)
-[![Platform](https://img.shields.io/badge/Platform-Android-green?style=flat-square&logo=android)](https://android.com)
-[![LSPosed](https://img.shields.io/badge/Framework-LSPosed-blueviolet?style=flat-square)](https://github.com/LSPosed/LSPosed)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-orange?style=flat-square)](LICENSE)
+[![Platform](https://img.shields.io/badge/Platform-Android%2013%2B-green?style=flat-square&logo=android)](https://android.com)
+[![LSPosed](https://img.shields.io/badge/Framework-LSPosed%20%2F%20Vector-blueviolet?style=flat-square)](https://github.com/LSPosed/LSPosed)
 [![HyperOS](https://img.shields.io/badge/ROM-澎湃OS3%2F4-orange?style=flat-square)](https://hyperos.mi.com)
-[![Build](https://img.shields.io/badge/Build-Compose-7F52FF?style=flat-square&logo=kotlin)](https://developer.android.com/compose)
-
-
-**[English](README_EN.md)** | **简体中文** | **[日本語](README_JA.md)** | **[Türkçe](README_TR.md)**
+[![Build](https://img.shields.io/badge/Build-Jetpack%20Compose-7F52FF?style=flat-square&logo=kotlin)](https://developer.android.com/compose)
 
 </div>
 
 ---
 
-## ✨ 功能介绍
-
-<table>
-<tr>
-<td width="50%">
-
-### 📥 下载管理器拓展
-拦截 HyperOS 下载管理器的通知，以超级岛样式展示文件名与下载进度，支持**暂停、继续、取消**操作。
-
-</td>
-<td width="50%">
-
-### 🏝️ 超级岛 + 焦点通知适配
-拦截任意 App 发出的标准安卓通知，处理后以超级岛 + 焦点通知样式展示，按钮来自原通知。
-
-</td>
-</tr>
-<tr>
-<td width="50%">
-
-### 🧊 玻璃材质
-支持高斯模糊、高光玻璃、柔光玻璃、液态玻璃4种材质，并支持自定义参数。
-
-</td>
-<td width="50%">
-
-### 🏝️ 常驻岛支持
-显示一个类似苹果灵动岛的常驻岛，并支持自动隐藏避让。
-
-</td>
-</tr>
-<tr>
-<td width="50%">
-
-### 🤖 AI总结
-支持 OpenAI 协议的大模型，智能精简通知内容并提炼关键信息。
-
-</td>
-<td width="50%">
-
-### 🍞 Toast拦截
-拦截烦人的 Toast 通知并转为超级岛显示，减少打扰、统一体验。
-
-</td>
-</tr>
-</table>
+> **开源声明（GPL-3.0）**：本项目是基于上游开源项目 [**1812z/HyperIsland**](https://github.com/1812z/HyperIsland)（GPL-3.0）于 `2026-12-27` 修改发布的社区分支。保留全部上游开源许可证与第三方声明，完全免费开源；如需支持原作者开发，请前往 [1812z/HyperIsland](https://github.com/1812z/HyperIsland)。
 
 ---
 
-## 📖 使用文档
+## ✨ 社区版新增与增强特性
 
-> 📌 完整的使用说明、模板介绍及配置指南请查看文档站：**[hyperisland.1812z.top](https://hyperisland.1812z.top)**
+在完整保留上游 **HyperIsland** 超级岛 / 焦点通知 / 下载管理器 / 玻璃材质 / 常驻岛 / AI 摘要 / Toast 拦截等核心能力的基础上，本分支重点增强了仿 iOS 观感与实用拓展：
+
+- **一键仿 iOS 预设**：内置 **纯黑灵动岛（iOS Pure Black）** 与 **液态玻璃（iOS Liquid Glass）** 两套开箱即用预设，应用前弹出覆盖确认，仅改动视觉/动画相关分组，不误覆盖个人 App 规则。
+- **仿 iOS 丝滑圆角与轮廓同步（`SmoothIslandMath`）**：支持 `0 ~ 1.5` 平滑曲率，背景绘制与 `ViewOutlineProvider` 轮廓裁剪共享同一套过渡斜坡与路径缓存，展开/收缩动画无裁切错位。
+- **双内容常驻岛（Duo Mode）**：左侧实时时间 + 右侧电量与电量环图标（低电量 <10% 自动红环警示、充电绿环），支持按纯黑/浅色玻璃背景与 `follow_background` / `follow_status_bar` 智能适配对比度，并内置单槽位图标缓存零轮询 GC。
+- **热点岛拓展（`HotspotIslandHook`）**：实时显示连接设备数（优先 `WifiManager.SoftApCallback` 并兼容双频并发热点）与热点共享接口网速/流量（仅统计 `ap0 / swlan0 / wlan1 / wlan2 / softap0 / ap_br_wlan*`，避免整机流量误导，支持无设备隐藏与图标配色）。
+- **状态栏自定义与边框样式**：支持状态栏图标隐藏/缩放/水平偏移，以及超级岛描边风格、线宽、透明度与三岛自动平衡补位。
+- **分支隔离与备份容错**：分支构建自动屏蔽上游官方更新覆盖提示与遥测上报；备份/还原内置 `BackupValueSanitizer` 数值范围校验，防止异常配置写坏系统界面。
+- **稳定性修复**：柔光玻璃与高斯/默认材质退出清理分离（避免闪透明框）、心率岛懒加载上下文修复、临时隐藏规则运行时热切换与全多语言补齐。
 
 ---
 
-## 🔨 构建
+## 📦 安装与迁移说明
 
-确保已安装 JDK 21 和 Android SDK，然后运行：
+1. **包名与签名**：本分支保留 `io.github.hyperisland` 包名以便与现有配置备份兼容，但使用社区独立签名。**从官方版切换前，请务必先在应用内导出配置备份**，卸载官方版后再安装本分支 APK。
+2. **LSPosed / Vector 作用域**：安装后在 LSPosed / Vector 管理器中启用模块，按 `META-INF/xposed/scope.list` 勾选作用域（核心为 `com.android.systemui`、`io.github.hyperisland` 等）并重启系统界面。
+3. **导入配置**：打开应用恢复备份，或直接在「预设」页选用内置的 iOS 预设微调。
+
+---
+
+## 🔨 构建与云端出包（GitHub Actions）
+
+### 本地构建
+
+确保已安装 **JDK 21** 和 **Android SDK（compileSdk 37.2）**，然后运行：
 
 ```bash
+# 运行单元测试
+./android/gradlew -p android :app:testDebugUnitTest
+
+# 编译 Release APK
 ./android/gradlew -p android :app:assembleRelease
 ```
----
 
-## Star History
+### GitHub Actions 云端出包
 
-<a href="https://star-history.dera.page/#1812z/HyperIsland&type=date&legend=top-left">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://star-history.dera.page/svg?repos=1812z/HyperIsland&type=date&theme=dark&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://star-history.dera.page/svg?repos=1812z/HyperIsland&type=date&legend=top-left" />
-   <img alt="Star History Chart" src="https://star-history.dera.page/svg?repos=1812z/HyperIsland&type=date&legend=top-left" />
- </picture>
-</a>
-
----
-
-## 📄 许可证
-
-历史版本和第三方组件的授权信息见[许可证说明](LICENSE)及[第三方声明](THIRD_PARTY_NOTICES.md)。
-
-<div align="center">
-
-Made with ❤️ for HyperOS users
-
-[![Star History](https://img.shields.io/github/stars/1812z/HyperIsland?style=social)](https://github.com/1812z/HyperIsland)
-
-</div>
+本仓库自带 [`.github/workflows/release.yml`](.github/workflows/release.yml)：
+- 推送代码到 `main` 自动执行单元测试并上传构建产物；
+- 推送 `v*` 标签或在 Actions 页面手动点击 **Run workflow** 自动发布 GitHub Release；
+- 如需使用固定个人签名（便于后续直接覆盖升级），请在仓库 `Settings → Secrets and variables → Actions` 中配置以下 4 个 Secret：
+  - `KEYSTORE_BASE64`（`.jks` 文件的 Base64 编码）
+  - `KEYSTORE_PASSWORD`
+  - `KEY_ALIAS`
+  - `KEY_PASSWORD`
 
 ---
 
-## Donate
+## 📖 上游文档与致谢
 
-支持 HyperIsland 开发
-
-- **USDT / BNB (BSC · BEP-20)**
-- `0x60b625449F52FbFa7A1907DD8Ea4c04000080044`
+- 上游原项目：[**1812z/HyperIsland**](https://github.com/1812z/HyperIsland)
+- 上游文档站：[hyperisland.1812z.top](https://hyperisland.1812z.top)
+- 许可证与第三方组件声明见 [LICENSE](LICENSE)（GPL-3.0）、[LICENSE-MIT](LICENSE-MIT) 及 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

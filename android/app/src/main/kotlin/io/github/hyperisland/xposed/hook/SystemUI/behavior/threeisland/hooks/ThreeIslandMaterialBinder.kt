@@ -9,10 +9,10 @@ import io.github.hyperisland.xposed.hook.SystemUI.behavior.threeisland.DebugLog
 internal class ThreeIslandMaterialBinder(private val context: IslandHookContext) {
     fun refresh(owner: Any) {
         val runtime = context.runtime
-        if (!IslandBlurRuntime.configStore.anySoftGlass || !runtime.isMainThread()) return
+        if (!IslandBlurRuntime.configStore.anyMaterialEnabled || !runtime.isMainThread()) return
         val view = owner as? View ?: return
         val session = runtime.sessionForView(view) ?: return
-        if (session.scene.layout?.full != false && view !in session.interaction.departingPositions) return
+        if (session.scene.layout == null && view !in session.interaction.departingPositions) return
         runCatching {
             IslandBlurHook.refreshThreeIslandMaterial(view, context.host.fakeView(view) as? View)
         }.onFailure { DebugLog.w("ThreeIslands", "refresh material after native publication", it) }

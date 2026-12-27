@@ -19,8 +19,10 @@ import io.github.hyperisland.R
 import io.github.hyperisland.compose.component.AppCard
 import io.github.hyperisland.compose.component.PreferenceDropdownWithSummary
 import io.github.hyperisland.compose.component.PreferenceDropdown
+import io.github.hyperisland.compose.component.PreferenceSwitch
 import io.github.hyperisland.compose.component.SectionTitle
 import io.github.hyperisland.compose.data.FlutterPrefsRepository
+import io.github.hyperisland.compose.data.rememberBooleanPreference
 import io.github.hyperisland.compose.data.rememberStringPreference
 import io.github.hyperisland.utils.IslandBehaviorConfig
 
@@ -64,6 +66,7 @@ internal fun AppearanceMoreUiPage(prefs: FlutterPrefsRepository, onBack: () -> U
 private fun IslandBehaviorSection(prefs: FlutterPrefsRepository) {
     val style = rememberStringPreference(prefs, IslandBehaviorConfig.STYLE_KEY, IslandBehaviorConfig.DEFAULT)
     val color = rememberStringPreference(prefs, IslandBehaviorConfig.COLOR_KEY, IslandBehaviorConfig.FOLLOW_ISLAND)
+    val balanceAutoFill = rememberBooleanPreference(prefs, IslandBehaviorConfig.BALANCE_AUTO_FILL_KEY, false)
     Column {
         SectionTitle(stringResource(R.string.island_behavior_section))
         AppCard(modifier = Modifier.fillMaxWidth()) {
@@ -140,6 +143,24 @@ private fun IslandBehaviorSection(prefs: FlutterPrefsRepository) {
                         unit = SliderUnit.Dp,
                         showDefaultAsSystem = false,
                     )
+                }
+            }
+            AnimatedVisibility(
+                visible = IslandBehaviorConfig.style(style.value) == IslandBehaviorConfig.THREE,
+                enter = expandVertically(tween(260), expandFrom = Alignment.Top) +
+                    slideInVertically(tween(260)) { -it / 3 } + fadeIn(tween(180)),
+                exit = shrinkVertically(tween(220), shrinkTowards = Alignment.Top) +
+                    slideOutVertically(tween(220)) { -it / 3 } + fadeOut(tween(150)),
+            ) {
+                PreferenceSwitch(
+                    title = stringResource(R.string.island_balance_auto_fill),
+                    summary = stringResource(R.string.island_balance_auto_fill_summary),
+                    icon = null,
+                    checked = balanceAutoFill.value,
+                ) { enabled ->
+                    balanceAutoFill.value = enabled
+                    if (enabled) prefs.putBoolean(IslandBehaviorConfig.BALANCE_AUTO_FILL_KEY, true)
+                    else prefs.remove(IslandBehaviorConfig.BALANCE_AUTO_FILL_KEY)
                 }
             }
         }

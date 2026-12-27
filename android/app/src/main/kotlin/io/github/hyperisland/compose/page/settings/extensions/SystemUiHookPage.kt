@@ -29,6 +29,7 @@ import io.github.hyperisland.compose.data.rememberLongPreference
 import io.github.hyperisland.compose.data.rememberStringPreference
 import io.github.hyperisland.data.SystemUiEffectLevel
 import io.github.hyperisland.xposed.hook.SystemUI.extensions.StatusBarScrollToTopHook.StatusBarScrollToTopMode
+import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -71,6 +72,15 @@ internal fun SystemUiHookPage(
         KEY_DISABLE_STATUS_BAR_PRIVACY_DOT,
         false,
     )
+    val statusBarHideAll = rememberBooleanPreference(prefs, KEY_STATUS_BAR_HIDE_ALL, false)
+    val statusBarIconScale = rememberLongPreference(prefs, KEY_STATUS_BAR_ICON_SCALE, 100L)
+    val statusBarIconOffsetX = rememberLongPreference(prefs, KEY_STATUS_BAR_ICON_OFFSET_X, 0L)
+    var statusBarScaleDraft by remember(statusBarIconScale.value) {
+        mutableFloatStateOf(statusBarIconScale.value.coerceIn(70L, 130L).toFloat())
+    }
+    var statusBarOffsetDraft by remember(statusBarIconOffsetX.value) {
+        mutableFloatStateOf(statusBarIconOffsetX.value.coerceIn(-24L, 24L).toFloat())
+    }
 
     val scrollToTopMode = rememberStringPreference(
         prefs,
@@ -132,10 +142,10 @@ internal fun SystemUiHookPage(
                     PreferenceSlider(
                         title = stringResource(R.string.ext_smoothing),
                         icon = null,
-                        value = smoothingState.floatValue,
-                        valueText = "%.2f".format(smoothingState.floatValue),
-                        valueRange = 0f..1f,
-                        steps = 19,
+                        value = smoothingState.floatValue.coerceIn(0f, 1.5f),
+                        valueText = "%.2f".format(smoothingState.floatValue.coerceIn(0f, 1.5f)),
+                        valueRange = 0f..1.5f,
+                        steps = 29,
                         resetVisible = smoothingState.floatValue.toDouble() != DEFAULT_SMOOTHING,
                         onReset = {
                             smoothingState.floatValue = DEFAULT_SMOOTHING.toFloat()
@@ -270,6 +280,65 @@ internal fun SystemUiHookPage(
                         actions.show(restartRequired)
                     }
                 }
+            }
+        }
+        item {
+            SectionTitle(stringResource(R.string.ext_status_bar_custom_section))
+            AppCard(modifier = Modifier.fillMaxWidth()) {
+                PreferenceSwitch(
+                    title = stringResource(R.string.ext_status_bar_hide_all),
+                    summary = stringResource(R.string.ext_status_bar_hide_all_summary),
+                    icon = null,
+                    checked = statusBarHideAll.value,
+                ) { value ->
+                    if (actions.request(value, listOf(PKG_SYSTEM_UI), scopeFailed)) {
+                        statusBarHideAll.value = value
+                        if (value) prefs.putBoolean(KEY_STATUS_BAR_HIDE_ALL, true)
+                        else prefs.remove(KEY_STATUS_BAR_HIDE_ALL)
+                    }
+                }
+                PreferenceSlider(
+                    title = stringResource(R.string.ext_status_bar_icon_scale),
+                    icon = null,
+                    value = statusBarScaleDraft,
+                    valueText = stringResource(R.string.percent_value, statusBarScaleDraft.roundToInt()),
+                    valueRange = 70f..130f,
+                    steps = 11,
+                    resetVisible = statusBarScaleDraft.roundToInt() != 100,
+                    onReset = {
+                        statusBarScaleDraft = 100f
+                        statusBarIconScale.value = 100L
+                        prefs.remove(KEY_STATUS_BAR_ICON_SCALE)
+                    },
+                    onValueChange = { statusBarScaleDraft = ((it / 5f).roundToInt() * 5).coerceIn(70, 130).toFloat() },
+                    onValueChangeFinished = {
+                        val v = statusBarScaleDraft.roundToInt().coerceIn(70, 130).toLong()
+                        statusBarIconScale.value = v
+                        if (v == 100L) prefs.remove(KEY_STATUS_BAR_ICON_SCALE)
+                        else prefs.putLong(KEY_STATUS_BAR_ICON_SCALE, v)
+                    },
+                )
+                PreferenceSlider(
+                    title = stringResource(R.string.ext_status_bar_icon_offset_x),
+                    icon = null,
+                    value = statusBarOffsetDraft,
+                    valueText = stringResource(R.string.dp_value, statusBarOffsetDraft.roundToInt()),
+                    valueRange = -24f..24f,
+                    steps = 47,
+                    resetVisible = statusBarOffsetDraft.roundToInt() != 0,
+                    onReset = {
+                        statusBarOffsetDraft = 0f
+                        statusBarIconOffsetX.value = 0L
+                        prefs.remove(KEY_STATUS_BAR_ICON_OFFSET_X)
+                    },
+                    onValueChange = { statusBarOffsetDraft = it.roundToInt().coerceIn(-24, 24).toFloat() },
+                    onValueChangeFinished = {
+                        val v = statusBarOffsetDraft.roundToInt().coerceIn(-24, 24).toLong()
+                        statusBarIconOffsetX.value = v
+                        if (v == 0L) prefs.remove(KEY_STATUS_BAR_ICON_OFFSET_X)
+                        else prefs.putLong(KEY_STATUS_BAR_ICON_OFFSET_X, v)
+                    },
+                )
             }
         }
     }

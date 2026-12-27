@@ -169,12 +169,6 @@
     <string name="site_data_stale">يتم عرض بيانات مخزنة مؤقتاً، قد لا تكون الأحدث</string>
     <string name="site_data_updated_at">تم تحديث البيانات %1$s</string>
     <string name="retry">إعادة المحاولة</string>
-    <string name="donation_list">قائمة التبرعات</string>
-    <string name="donation_list_entry_summary">من دعم المشروع مؤخراً</string>
-    <string name="donation_list_thanks">شكراً لكل من يدعم HyperIsland</string>
-    <string name="donation_list_summary">%1$d متبرعاً · الإجمالي ¥%2$s</string>
-    <string name="donation_amount">¥%1$s</string>
-    <string name="donation_anonymous">مجهول</string>
     <string name="changelog">سجل التغييرات</string>
     <string name="channel_aod_customization">تخصيص محتوى الشاشة</string>
     <string name="channel_aod_expression">تعبير نص الشاشة</string>
@@ -476,7 +470,7 @@
     <string name="framework_details">%1$s %2$s (%3$d) API %4$d</string>
     <string name="fullscreen_rule">وقت ملء الشاشة</string>
     <string name="github">GitHub</string>
-    <string name="github_summary">1812z/HyperIsland</string>
+    <string name="github_summary">r3379722985-arch/HyperIsland-iOS</string>
     <string name="glass_customize">تخصيص تأثير الزجاج</string>
     <string name="glass_dispersion">قوة التشتت</string>
     <string name="glass_edge_width">عرض الحافة</string>
@@ -939,8 +933,6 @@
     <string name="state_empty">فارغ</string>
     <string name="state_off">إيقاف</string>
     <string name="state_on">تشغيل</string>
-    <string name="support_development">ادعم التطوير</string>
-    <string name="support_development_summary">تبرع للمطورين لكي تدعمهم</string>
     <string name="swipe_actions">إجراءات السحب</string>
     <string name="switch_role">مفتاح تبديل</string>
     <string name="system_not_supported">النظام مش مدعوم</string>
@@ -1178,8 +1170,6 @@
     <string name="ha_subscription_name">اسم الاشتراك</string><string name="ha_subscription_unnamed">اشتراك بلا اسم</string><string name="ha_trigger_entity">كيان التشغيل</string><string name="ha_trigger_attribute">خاصية التشغيل</string><string name="ha_display_entity">كيان العرض</string><string name="ha_display_attribute">خاصية العرض</string><string name="ha_display_entity_default">استخدام كيان التشغيل</string><string name="ha_reference_hint">العناصر النائبة بين الكيانات: {entity_id.attribute}</string><string name="ha_island_config">الجزيرة والإشعار</string><string name="ha_focus_style">نمط الإشعار المركّز</string><string name="ha_focus_style_notification">إشعار قياسي (متاح حاليًا)</string><string name="ha_display_mode">منطق العرض</string><string name="ha_display_once">عرض مرة واحدة عند تحقق الشرط</string><string name="ha_display_persistent">الإبقاء على العرض أثناء تحقق الشرط</string><string name="ha_state_rotation">تدوير الحالة</string><string name="ha_rotation_interval">فاصل تدوير الحالة</string><string name="ha_show_island_icon">عرض أيقونة الجزيرة</string><string name="device_panel">لوحة الجهاز</string><string name="ha_device_line_1">السطر الأول من النص</string><string name="ha_device_line_2">السطر الثاني من النص</string><string name="ha_device_line_3">السطر الثالث من النص</string><string name="ha_device_metric_left">كيان النسبة الأيسر</string><string name="ha_device_metric_right">كيان النسبة الأيمن</string><string name="ha_device_icon">أيقونة الجهاز</string><string name="ha_device_icon_source">مصدر الأيقونة</string><string name="ha_device_icon_custom_image">صورة مخصصة</string><string name="ha_device_icon_entity">صورة الكيان</string><string name="ha_device_metric_count">مكوّنات النسبة السفلية</string><string name="ha_device_metric_count_one">1</string><string name="ha_device_metric_count_two">2</string><string name="ha_image_only">يمكن اختيار الكيانات التي تحتوي على صورة (image/camera) فقط</string><string name="ha_percent_only">يمكن اختيار الكيانات ذات وحدة النسبة المئوية فقط</string><string name="ha_island_icon_source">أيقونة الجزيرة</string><string name="ha_island_icon_follow">متابعة الكيان</string><string name="ha_island_icon_custom">مخصص</string>
     <string name="ha_charging_power">كيان الطاقة</string><string name="ha_charging_current">كيان التيار</string><string name="ha_charging_voltage">كيان الجهد</string><string name="ha_data_sources">مصادر البيانات</string><string name="ha_focus_content">محتوى الإشعار المركّز</string><string name="ha_focus_content_entity">مصدر بيانات محتوى الإشعار</string><string name="ha_focus_content_template">محتوى الإشعار</string><string name="ha_focus_title_entity">مصدر بيانات عنوان الإشعار</string><string name="ha_focus_title_template">عنوان الإشعار</string><string name="ha_island_carousel_interval">فاصل تبديل الجزيرة</string><string name="ha_island_first_float">توسيع الجزيرة أول مرة</string><string name="ha_island_first_float_summary">توسيع الجزيرة عند أول عرض</string><string name="ha_island_left_content">محتوى الجزيرة الأيسر</string><string name="ha_island_left_entity">مصدر بيانات الجزيرة الأيسر</string><string name="ha_island_left_template">قالب الجزيرة الأيسر</string><string name="ha_island_right_content">محتوى الجزيرة الأيمن</string><string name="ha_island_right_entity">مصدر بيانات الجزيرة الأيمن</string><string name="ha_island_right_template">قالب الجزيرة الأيمن</string><string name="ha_placeholder_copied">تم نسخ العنصر النائب</string><string name="ha_select_variable">اختيار متغير</string><string name="ha_select_variable_summary">اختر الكيان والخصيصة لنسخ العنصر النائب</string><string name="ha_template_charging">الشحن</string><string name="ha_template_custom">مخصص</string><string name="ha_template_input_hint">أدخل المحتوى أو استخدم {entity.attribute}</string><string name="ha_template_type">نوع القالب</string><string name="ha_display_keep">دائم</string><string name="ha_display_custom">مخصص</string><string name="ha_display_seconds_hint">بالثواني، من 1 إلى %1$d</string>
 
-    <string name="notice_title">إعلان</string>
-    <string name="notice_confirm_countdown">تأكيد (%1$d)</string>
     <!-- 调试工具 -->
     <string name="debug_tools">أدوات التصحيح</string>
     <string name="debug_tools_description">للتصحيح فقط. لا يُنصح للمستخدمين العاديين بتفعيله.</string>
@@ -1217,4 +1207,73 @@
     <string name="debug_burn_in_direction_up">أعلى</string>
     <string name="debug_burn_in_direction_right">يمين</string>
     <string name="debug_burn_in_direction_down">أسفل</string>
+    <string name="about_fork_title">إصدار معدل مفتوح المصدر</string>
+    <string name="about_fork_summary">نسخة معدلة مفتوحة المصدر من 1812z/HyperIsland بموجب رخصة GPL-3.0. يستخدم هذا الإصدار مفتاح توقيع مختلفًا عن الإصدار الرسمي؛ يرجى إلغاء تثبيت الإصدار الرسمي أولاً (مع نسخ إعداداتك احتياطيًا مسبقًا).</string>
+    <string name="env_check_api_title">إطار العمل والإعدادات عن بُعد</string>
+    <string name="env_check_api_disconnected">خدمة Xposed غير متصلة</string>
+    <string name="env_check_api_low">API %1$d (يتطلب API %2$d أو أحدث)</string>
+    <string name="env_check_remote_prefs_ok">API %1$d · الإعدادات عن بُعد جاهزة</string>
+    <string name="env_check_remote_prefs_unavailable">API %1$d · الإعدادات عن بُعد غير متوفرة</string>
+    <string name="env_check_scope_title">حالة النطاق</string>
+    <string name="env_check_scope_checked">محدد</string>
+    <string name="env_check_scope_unchecked">غير محدد</string>
+    <string name="env_check_scope_item">%1$s: %2$s</string>
+    <string name="env_check_scope_unknown">فعّل الوحدة في مدير Xposed أولاً</string>
+    <string name="env_check_focus_title">القائمة البيضاء لإشعارات التركيز</string>
+    <string name="env_check_focus_all_ready">مفتوح (واجهة النظام وXMSF)</string>
+    <string name="env_check_focus_disabled">غير مفعّل</string>
+    <string name="env_check_focus_need_xmsf_scope">مفعّل، حدد XMSF في النطاق لتفعيل التأثير</string>
+    <string name="env_check_focus_systemui_only">واجهة النظام مفتوحة فقط (مصادقة XMSF متوقفة)</string>
+    <string name="env_check_loading">جارٍ الفحص…</string>
+    <string name="expand_animation_ios">نابض iOS</string>
+    <string name="ext_screen_recorder_icon_ios">نقطة iOS الحمراء</string>
+    <string name="preset_builtin_ios_section">إعدادات iOS المدمجة</string>
+    <string name="preset_builtin_author">مدمج</string>
+    <string name="preset_builtin_apply">تطبيق</string>
+    <string name="preset_builtin_ios_pure_black_title">iOS أسود نقي</string>
+    <string name="preset_builtin_ios_pure_black_summary">كبسولة OLED سوداء نقية بتمويه غاوسي وحركة نابض iOS</string>
+    <string name="preset_builtin_ios_liquid_glass_title">iOS زجاج سائل</string>
+    <string name="preset_builtin_ios_liquid_glass_summary">زجاج ناعم شبه شفاف بتمويه خفيف وحافة ناعمة مع حركة نابض iOS</string>
+    <string name="preset_applied_restart_title">تم تطبيق الإعداد المسبق</string>
+    <string name="preset_applied_restart_message">تم تطبيق %1$d عناصر. أعد تشغيل واجهة النظام لتفعيل كل التغييرات؛ تتطلب مصادقة إشعارات التركيز وجزيرة تسجيل الشاشة وتحويل الحافظة إعادة تشغيل XMSF ومسجل الشاشة ومركز الأمان أيضًا.</string>
+    <string name="preset_applied_restart_now">إعادة تشغيل واجهة النظام</string>
+    <string name="preset_applied_restart_later">لاحقًا</string>
+    <string name="update_check_fork_notice">هذا إصدار مجتمعي مفتوح المصدر بنمط iOS وبمفتاح توقيع مختلف؛ لا يمكن تثبيت التحديثات الرسمية فوقه مباشرة.</string>
+    <!-- R5 Phase 2 (3.3.9-ios.1) -->
+    <string name="outline_style">نمط الإطار</string>
+    <string name="outline_style_summary">تطبيق حد رفيع أنيق للجزيرة وإشعارات التركيز</string>
+    <string name="outline_style_subtle_light">إضاءة ناعمة</string>
+    <string name="outline_style_crisp_white">أبيض نقي</string>
+    <string name="outline_style_tinted_dark">داكن خفيف</string>
+    <string name="outline_width">سمك الإطار</string>
+    <string name="outline_opacity">شفافية الإطار</string>
+    <string name="privacy_island_duration">مدة العرض</string>
+    <string name="ext_status_bar_custom_section">تخصيص شريط الحالة</string>
+    <string name="ext_status_bar_hide_all">إخفاء شريط الحالة بالكامل</string>
+    <string name="ext_status_bar_hide_all_summary">إخفاء شريط الحالة بالكامل مع الاستعادة الفورية عند الإيقاف</string>
+    <string name="ext_status_bar_icon_scale">حجم أيقونات الحالة</string>
+    <string name="ext_status_bar_icon_offset_x">الإزاحة الأفقية لأيقونات الحالة</string>
+    <string name="island_balance_auto_fill">ملء تلقائي لتوازن الجزيرة</string>
+    <string name="island_balance_auto_fill_summary">ملء المواضع الفارغة تلقائياً عند إزالة إحدى الجزر</string>
+    <string name="default_app_island_strategy">سياسة التطبيقات الافتراضية للجزيرة</string>
+    <string name="default_app_island_strategy_summary">التحكم في كيفية دخول التطبيقات غير المدرجة في القائمة البيضاء</string>
+    <string name="default_app_strategy_manual">القائمة البيضاء فقط (افتراضي)</string>
+    <string name="default_app_strategy_messaging">الرسائل والمكالمات</string>
+    <string name="default_app_strategy_all">جميع التطبيقات غير المستمرة</string>
+    <string name="pet_outer_glow">توهج خارجي لإشعار التركيز</string>
+    <string name="pet_outer_glow_summary">إضافة توهج خارجي لجزيرة الحيوان الأليف المنفصلة وإشعار التركيز</string>
+    <string name="hotspot_island">جزيرة نقطة الاتصال</string>
+    <string name="ext_hotspot_summary">حالة نقطة الاتصال والأجهزة والبيانات (%1$s)</string>
+    <string name="ext_hotspot_enable">تفعيل جزيرة نقطة الاتصال</string>
+    <string name="ext_hotspot_enable_summary">عرض الأجهزة المتصلة أو السرعة أو استهلاك الجلسة عند تفعيل نقطة الاتصال</string>
+    <string name="ext_hotspot_show_when_empty">العرض بدون أجهزة متصلة</string>
+    <string name="ext_hotspot_show_when_empty_summary">إبقاء جزيرة نقطة الاتصال ظاهرة حتى عند عدم اتصال أي جهاز</string>
+    <string name="ext_hotspot_left_mode">المحتوى الأيسر</string>
+    <string name="ext_hotspot_right_mode">المحتوى الأيمن</string>
+    <string name="ext_hotspot_mode_clients">الأجهزة المتصلة</string>
+    <string name="ext_hotspot_mode_speed">السرعة الفورية</string>
+    <string name="ext_hotspot_mode_traffic">استهلاك الجلسة</string>
+    <string name="ext_hotspot_icon_color">لون أيقونة نقطة الاتصال</string>
+    <string name="duo_island_mode">وضع جزيرة Duo</string>
+    <string name="duo_island_mode_summary">عرض الوقت يساراً وحلقة بطارية متكيفة مع التباين يميناً (أحمر أقل من 10%)</string>
 </resources>

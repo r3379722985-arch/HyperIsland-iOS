@@ -40,9 +40,11 @@ object ScreenRecorderHook : BaseHook() {
     private const val RECORDER_SERVICE_ACTION = ScreenRecorderContract.RECORDER_SERVICE_ACTION
     private const val RECORDING_NOTIFICATION_ID = 110
     private const val HIGHLIGHT_COLOR = "#FB382F"
+    private const val IOS_HIGHLIGHT_COLOR = "#FF3B30"
     private const val PREF_IMMEDIATE_START = "pref_screen_recorder_immediate_start"
     private const val PREF_ICON_STYLE = "pref_screen_recorder_icon_style"
     private const val ICON_STYLE_SCREEN_RECORDER = "screen_recorder"
+    private const val ICON_STYLE_IOS = "ios"
 
     private val hookedTileClasses = ConcurrentHashMap.newKeySet<Class<*>>()
     private val hookedRecorderServiceClasses = ConcurrentHashMap.newKeySet<Class<*>>()
@@ -851,7 +853,7 @@ object ScreenRecorderHook : BaseHook() {
                 put("islandPriority", 1)
                 put("islandTimeout", Int.MAX_VALUE)
                 put("islandProperty", 2)
-                put("highlightColor", HIGHLIGHT_COLOR)
+                put("highlightColor", if (isIosIconStyle()) IOS_HIGHLIGHT_COLOR else HIGHLIGHT_COLOR)
                 put("bigIslandArea", JSONObject().apply {
                     put("imageTextInfoLeft", JSONObject().apply {
                         put("type", 1)
@@ -873,13 +875,15 @@ object ScreenRecorderHook : BaseHook() {
             })
             put("animTextInfo", JSONObject().apply {
                 put("timerInfo", timerInfo)
-                put("animIconInfo", JSONObject().apply {
-                    put("type", 1)
-                    put("src", "voiceWaveBig")
-                    put("number", 0)
-                    put("loop", true)
-                    put("autoplay", true)
-                })
+                if (!isIosIconStyle()) {
+                    put("animIconInfo", JSONObject().apply {
+                        put("type", 1)
+                        put("src", "voiceWaveBig")
+                        put("number", 0)
+                        put("loop", true)
+                        put("autoplay", true)
+                    })
+                }
                 put("picInfo", JSONObject().apply {
                     put("type", 1)
                     put("pic", tickerKey)
@@ -947,10 +951,13 @@ object ScreenRecorderHook : BaseHook() {
         }
     }
 
+    private fun isIosIconStyle(): Boolean =
+        ConfigManager.getString(PREF_ICON_STYLE, "voice_recorder") == ICON_STYLE_IOS
+
     private fun screenRecorderTickerIconResource(): Int =
-        if (ConfigManager.getString(PREF_ICON_STYLE, "voice_recorder") == ICON_STYLE_SCREEN_RECORDER) {
-            R.drawable.ic_focus_ticker_screen_recorder
-        } else {
-            R.drawable.ic_focus_ticker_recorder
+        when (ConfigManager.getString(PREF_ICON_STYLE, "voice_recorder")) {
+            ICON_STYLE_IOS -> R.drawable.ic_focus_ticker_ios_recorder
+            ICON_STYLE_SCREEN_RECORDER -> R.drawable.ic_focus_ticker_screen_recorder
+            else -> R.drawable.ic_focus_ticker_recorder
         }
 }

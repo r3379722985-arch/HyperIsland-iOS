@@ -692,12 +692,6 @@
     <string name="site_data_stale">当前显示的是本地缓存，可能不是最新内容</string>
     <string name="site_data_updated_at">数据更新于 %1$s</string>
     <string name="retry">重试</string>
-    <string name="donation_list">捐赠列表</string>
-    <string name="donation_list_entry_summary">查看最近支持过项目的人</string>
-    <string name="donation_list_thanks">感谢每一位支持 HyperIsland 的用户</string>
-    <string name="donation_list_summary">共 %1$d 位 · 累计 ¥%2$s</string>
-    <string name="donation_amount">¥%1$s</string>
-    <string name="donation_anonymous">匿名</string>
     <string name="changelog">更新日志</string>
     <string name="telegram">Telegram</string>
     <string name="references">引用</string>
@@ -757,7 +751,7 @@
     <string name="turkish">Türkçe</string>
     <string name="arabic">العربية</string>
     <string name="brazilian_portuguese">Português (Brasil)</string>
-    <string name="github_summary">1812z/HyperIsland</string>
+    <string name="github_summary">r3379722985-arch/HyperIsland-iOS</string>
     <string name="telegram_summary">HyperIsland_Module</string>
     <string name="lsposed_api">LSPosed API</string>
     <string name="update_lsposed">请更新 LSPosed 版本</string>
@@ -780,8 +774,6 @@
     <string name="security_center">安全服务</string>
     <string name="restart_root_required">请检查是否已给予本应用 ROOT 权限</string>
     <string name="restart_failed">重启失败：%1$s</string>
-    <string name="support_development">支持开发</string>
-    <string name="support_development_summary">向开发者捐赠以表示支持</string>
     <string name="documentation">使用教程</string>
     <string name="documentation_summary">点击查看使用教程及常见问题</string>
     <string name="related_resources">相关资源</string>
@@ -1286,8 +1278,6 @@
     <string name="ha_display_seconds_hint">单位秒，可填 1 - %1$d</string>
 
     <!-- 公告弹窗（服务端下发正文，客户端只负责展示与去重） -->
-    <string name="notice_title">公告</string>
-    <string name="notice_confirm_countdown">确认（%1$d）</string>
     <!-- 调试工具 -->
     <string name="debug_tools">调试工具</string>
     <string name="debug_tools_description">仅限调试使用，普通用户请勿开启</string>
@@ -1501,4 +1491,74 @@
     <string name="island_panel_voltage">电压</string>
     <string name="island_panel_battery_level">电量</string>
     <string name="island_panel_temperature">温度</string>
+
+    <string name="about_fork_title">开源修改说明</string>
+    <string name="about_fork_summary">基于 1812z/HyperIsland 开源修改，遵循 GPL-3.0 协议。本修改版签名与官方版不同，安装前请先卸载官方版（建议先备份配置）。</string>
+    <string name="env_check_loading">检查中…</string>
+    <string name="env_check_api_title">框架与远程配置</string>
+    <string name="env_check_api_disconnected">未连接 Xposed 服务</string>
+    <string name="env_check_api_low">API %1$d（需要 API %2$d 及以上）</string>
+    <string name="env_check_remote_prefs_unavailable">API %1$d · 远程配置不可用</string>
+    <string name="env_check_remote_prefs_ok">API %1$d · 远程配置可用</string>
+    <string name="env_check_scope_title">作用域状态</string>
+    <string name="env_check_scope_unknown">请先在管理器中启用模块</string>
+    <string name="env_check_focus_title">焦点通知白名单</string>
+    <string name="env_check_focus_all_ready">已解锁（系统界面与小米服务框架）</string>
+    <string name="env_check_focus_need_xmsf_scope">已开启，需在作用域勾选小米服务框架</string>
+    <string name="env_check_focus_systemui_only">仅开启系统界面解锁（小米服务框架鉴权未开）</string>
+    <string name="env_check_focus_disabled">未开启</string>
+    <string name="expand_animation_ios">iOS 弹簧</string>
+    <string name="ext_screen_recorder_icon_ios">iOS 红点</string>
+    <string name="preset_builtin_author">内置</string>
+    <string name="preset_builtin_ios_pure_black_title">超仿 iOS · 纯黑</string>
+    <string name="preset_builtin_ios_pure_black_summary">纯黑高斯模糊胶囊，配 iOS 弹簧动效与完整组件样式</string>
+    <string name="preset_builtin_ios_liquid_glass_title">超仿 iOS · 液态玻璃</string>
+    <string name="preset_builtin_ios_liquid_glass_summary">低模糊通透液态玻璃，弱描边，配 iOS 弹簧动效</string>
+    <string name="env_check_scope_checked">已勾选</string>
+    <string name="env_check_scope_unchecked">未勾选</string>
+    <string name="env_check_scope_item">%1$s：%2$s</string>
+    <string name="preset_builtin_ios_section">内置超仿 iOS 预设</string>
+    <string name="preset_builtin_apply">一键应用</string>
+    <string name="preset_applied_restart_title">预设已应用</string>
+    <string name="preset_applied_restart_message">已应用 %1$d 项配置。部分更改需要重启系统界面后生效；焦点通知鉴权、录屏岛和剪贴板转换需要同时重启小米服务框架、屏幕录制和安全中心。</string>
+    <string name="preset_applied_restart_later">稍后</string>
+    <string name="preset_applied_restart_now">重启系统界面</string>
+    <string name="update_check_fork_notice">当前为社区开源仿 iOS 修改版，与官方版签名不同，请勿直接覆盖安装官方更新。</string>
+    <!-- R5 Phase 2 (3.3.9-ios.1) -->
+    <string name="outline_style">轮廓样式</string>
+    <string name="outline_style_summary">为超级岛与焦点通知提供精致细描边预设</string>
+    <string name="outline_style_subtle_light">柔光细边</string>
+    <string name="outline_style_crisp_white">清透白边</string>
+    <string name="outline_style_tinted_dark">深色细边</string>
+    <string name="outline_width">轮廓宽度</string>
+    <string name="outline_opacity">轮廓不透明度</string>
+    <string name="privacy_island_duration">显示时长</string>
+    <string name="ext_status_bar_custom_section">状态栏定制</string>
+    <string name="ext_status_bar_hide_all">隐藏整个状态栏</string>
+    <string name="ext_status_bar_hide_all_summary">隐藏完整状态栏区域，关闭后立即恢复默认</string>
+    <string name="ext_status_bar_icon_scale">状态图标大小</string>
+    <string name="ext_status_bar_icon_offset_x">状态图标水平位置</string>
+    <string name="island_balance_auto_fill">岛平衡自动补位</string>
+    <string name="island_balance_auto_fill_summary">移除一侧岛时自动补齐空位，避免残留空白占位</string>
+    <string name="default_app_island_strategy">默认应用上岛策略</string>
+    <string name="default_app_island_strategy_summary">控制未单独加入白名单的应用如何上岛</string>
+    <string name="default_app_strategy_manual">仅白名单应用（默认）</string>
+    <string name="default_app_strategy_messaging">消息与通话应用</string>
+    <string name="default_app_strategy_all">全部非常驻应用</string>
+    <string name="pet_outer_glow">焦点通知外圈光效</string>
+    <string name="pet_outer_glow_summary">为独立宠物岛与小窝焦点通知启用外圈光效</string>
+    <string name="hotspot_island">热点岛</string>
+    <string name="ext_hotspot_summary">热点状态、设备数与流量（%1$s）</string>
+    <string name="ext_hotspot_enable">启用热点岛</string>
+    <string name="ext_hotspot_enable_summary">开启个人热点时在岛上显示设备数、网速或本次流量</string>
+    <string name="ext_hotspot_show_when_empty">无设备连接时显示</string>
+    <string name="ext_hotspot_show_when_empty_summary">当前连接设备为 0 时仍保持热点岛常驻</string>
+    <string name="ext_hotspot_left_mode">左侧内容</string>
+    <string name="ext_hotspot_right_mode">右侧内容</string>
+    <string name="ext_hotspot_mode_clients">连接设备数</string>
+    <string name="ext_hotspot_mode_speed">实时网速</string>
+    <string name="ext_hotspot_mode_traffic">本次流量</string>
+    <string name="ext_hotspot_icon_color">热点图标颜色</string>
+    <string name="duo_island_mode">Duo 岛模式</string>
+    <string name="duo_island_mode_summary">左侧显示时间，右侧显示反色适配电量环（低于 10% 呈红色）</string>
 </resources>

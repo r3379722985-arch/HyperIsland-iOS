@@ -44,6 +44,10 @@ private val islandEntries = listOf(
         ExtensionSettingsDetail.PrivacyIsland, R.string.keep_island_privacy_hint, PrivacyIslandOptions.ENABLED_KEY,
         R.string.ext_privacy_island_summary,
     ),
+    IslandEntry(
+        ExtensionSettingsDetail.Hotspot, R.string.hotspot_island, KEY_HOTSPOT_ISLAND,
+        R.string.ext_hotspot_summary,
+    ),
 )
 
 @Composable

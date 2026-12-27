@@ -10,14 +10,25 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.drawable.Icon
+import android.os.BatteryManager
 import android.os.Build
+import io.github.hyperisland.utils.DuoBatteryRingCache
+import io.github.hyperisland.utils.DuoIslandBatteryPolicy
+import java.util.Calendar
 import android.os.Handler
 import android.os.Looper
 import android.view.Display
 import io.github.hyperisland.utils.KEEP_ISLAND_MASTER_KEY
 import io.github.hyperisland.utils.PrivacyIslandOptions
 import io.github.hyperisland.xposed.ConfigManager
+import io.github.hyperisland.xposed.hook.SystemUI.BackGround.Blur.IslandBlurRuntime
+import io.github.hyperisland.xposed.hook.SystemUI.BackGround.Blur.model.IslandType
 import io.github.hyperisland.xposed.hook.SystemUI.DynamicIslandVisibilityHook
 import io.github.hyperisland.xposed.hook.SystemUI.data.IslandDataManager
 import io.github.hyperisland.xposed.islanddispatch.IslandDispatcher
@@ -131,6 +142,8 @@ object KeepIslandHook : BaseHook() {
 
     private var statusBarTintListenerRegistered = false
 
+    private var regionDarkListenerRegistered = false
+
     private val display = KeepIslandDisplay(mainHandler)
 
     private val profiles = KeepIslandProfiles(
@@ -173,7 +186,7 @@ object KeepIslandHook : BaseHook() {
         trackingEnabled = { autoHideTrackingEnabled },
         isPosted = { posted },
         canPrepareClose = {
-            ConfigManager.getBoolean(PREF_KEY_AUTO_HIDE, true) && profileBoolean(PREF_KEY, false) &&
+            ConfigManager.getBoolean(PREF_KEY_AUTO_HIDE, true) && isKeepOrDuoIslandEnabled() &&
                 shouldPostKeepNotification()
         },
         hasActiveRealIslands = { activeRealKeys.isNotEmpty() },
@@ -287,6 +300,7 @@ object KeepIslandHook : BaseHook() {
                     profiles.register(app.applicationContext)
                     registerSettingsRefreshReceiver(app.applicationContext)
                     registerStatusBarTintListener()
+                    registerRegionDarkListener()
                     if (privacyInstalled) privacy.startPrivacyWatcher(app.applicationContext)
                     mainHandler.post { evaluateKeepIsland() }
                     mainHandler.postDelayed({ evaluateKeepIsland() }, 3000)
@@ -381,7 +395,7 @@ object KeepIslandHook : BaseHook() {
 
     private fun evaluateKeepIsland() {
         val ctx = appContext ?: return
-        val islandEnabled = profileBoolean(PREF_KEY, false)
+        val islandEnabled = isKeepOrDuoIslandEnabled()
         val autoHide = ConfigManager.getBoolean(PREF_KEY_AUTO_HIDE, true)
         if (!islandEnabled || !autoHide) {
             activeRealKeys.clear()
@@ -411,9 +425,12 @@ object KeepIslandHook : BaseHook() {
         }
     }
 
+    private fun isKeepOrDuoIslandEnabled(): Boolean =
+        profileBoolean(PREF_KEY, false) || isDuoIslandEnabled()
+
     private fun shouldPostKeepNotification(): Boolean =
         ConfigManager.getBoolean(KEEP_ISLAND_MASTER_KEY, true) &&
-                (profileBoolean(PREF_KEY, false) ||
+                (isKeepOrDuoIslandEnabled() ||
                         profileBoolean(PREF_KEY_SHOW_NOTIFICATION, false))
 
     private fun focusContentActive(): Boolean =
@@ -421,7 +438,7 @@ object KeepIslandHook : BaseHook() {
                 profileBoolean(PREF_KEY_SHOW_NOTIFICATION, false)
 
     private fun shouldEnableIsland(context: Context): Boolean {
-        if (!profileBoolean(PREF_KEY, false)) return false
+        if (!isKeepOrDuoIslandEnabled()) return false
         val hideForRealNotification = ConfigManager.getBoolean(PREF_KEY_AUTO_HIDE, true) &&
                 (activeRealKeys.isNotEmpty() || restoreRunnable != null || handoff.inProgress)
         if (hideForRealNotification) return false
@@ -453,7 +470,13 @@ object KeepIslandHook : BaseHook() {
                 else configuredHighlight != null && profileBoolean(PREF_KEY_LEFT_HIGHLIGHT, false)
             val showRightHighlight = if (takeoverExpanded) takeover.texts.second.isNotBlank()
                 else configuredHighlight != null && profileBoolean(PREF_KEY_RIGHT_HIGHLIGHT, false)
-            val texts = if (takeoverExpanded) takeover.texts else resolveKeepIslandTexts()
+            val duoActive = !takeoverExpanded && isDuoIslandEnabled()
+            val duoPayload = if (duoActive) resolveDuoIslandPayload(context) else null
+            val texts = when {
+                takeoverExpanded -> takeover.texts
+                duoPayload != null -> duoPayload.leftText to duoPayload.rightText
+                else -> resolveKeepIslandTexts()
+            }
             val focusEnabled = profileBoolean(PREF_KEY_FOCUS_NOTIFICATION, false)
             val showNotification = profileBoolean(PREF_KEY_SHOW_NOTIFICATION, false)
             val baseFocusContent = resolveFocusContent(context, focusEnabled || showNotification)
@@ -473,7 +496,7 @@ object KeepIslandHook : BaseHook() {
                 content = texts.second,
                 icon = takeover?.icon ?: panels.loadCustomIcon(customIconPath),
                 bigIslandLeftImage = takeover?.leftIconStrip,
-                bigIslandRightImage = takeover?.rightIconStrip,
+                bigIslandRightImage = takeover?.rightIconStrip ?: duoPayload?.rightIcon,
                 notifId = KEEP_ISLAND_NOTIF_ID,
                 timeoutSecs = Int.MAX_VALUE,
                 firstFloat = false,
@@ -509,7 +532,7 @@ object KeepIslandHook : BaseHook() {
             lastContentUpdateSignature = contentSignature(
                 texts,
                 focusEnabled,
-                focusContent.signature,
+                focusContent.signature + (duoPayload?.signatureSuffix ?: ""),
                 showIslandIcon,
                 customIconPath,
                 highlightColor,
@@ -533,7 +556,13 @@ object KeepIslandHook : BaseHook() {
         if (defaultDisplayState(context) == Display.STATE_OFF) return
         val takeover = privacy.attachedPrivacyTakeover()
         val takeoverExpanded = takeover?.expanded == true
-        val texts = if (takeoverExpanded) takeover.texts else resolveKeepIslandTexts()
+        val duoActive = !takeoverExpanded && isDuoIslandEnabled()
+        val duoPayload = if (duoActive) resolveDuoIslandPayload(context) else null
+        val texts = when {
+            takeoverExpanded -> takeover.texts
+            duoPayload != null -> duoPayload.leftText to duoPayload.rightText
+            else -> resolveKeepIslandTexts()
+        }
         try {
             val configuredHighlight = profileString(PREF_KEY_HIGHLIGHT_COLOR, "")
                 .takeIf { it.isNotBlank() }
@@ -559,7 +588,7 @@ object KeepIslandHook : BaseHook() {
             val signature = contentSignature(
                 texts,
                 focusEnabled,
-                focusContent.signature,
+                focusContent.signature + (duoPayload?.signatureSuffix ?: ""),
                 showIslandIcon,
                 customIconPath,
                 highlightColor,
@@ -574,7 +603,7 @@ object KeepIslandHook : BaseHook() {
                 content = texts.second,
                 icon = takeover?.icon ?: panels.loadCustomIcon(customIconPath),
                 bigIslandLeftImage = takeover?.leftIconStrip,
-                bigIslandRightImage = takeover?.rightIconStrip,
+                bigIslandRightImage = takeover?.rightIconStrip ?: duoPayload?.rightIcon,
                 notifId = KEEP_ISLAND_NOTIF_ID,
                 timeoutSecs = Int.MAX_VALUE,
                 firstFloat = false,
@@ -616,6 +645,69 @@ object KeepIslandHook : BaseHook() {
             cachedModule?.let { logError(it, "keep island update failed: ${e.message}") }
         }
     }
+
+    private data class DuoPayload(
+        val leftText: String,
+        val rightText: String,
+        val rightIcon: Icon,
+        val signatureSuffix: String,
+    )
+
+    private fun isDuoIslandEnabled(): Boolean =
+        ConfigManager.getBoolean(DuoIslandBatteryPolicy.PREF_DUO_ISLAND_ENABLED, false)
+
+    private fun resolveDuoIslandPayload(context: Context): DuoPayload {
+        val cal = Calendar.getInstance()
+        val timeText = DuoIslandBatteryPolicy.formatTime(
+            cal.get(Calendar.HOUR_OF_DAY),
+            cal.get(Calendar.MINUTE),
+        )
+        val bm = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+        val level = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 } ?: 100
+        val charging = bm?.isCharging == true
+        val statusBarTint = StatusBarTextColorHook.getReadableTint()
+        val statusBarTintIsLight = Color.luminance(statusBarTint) > 0.5f
+        val islandTextColorMode = ConfigManager.getString(
+            DuoIslandBatteryPolicy.PREF_ISLAND_TEXT_COLOR_MODE,
+            DuoIslandBatteryPolicy.TEXT_COLOR_DEFAULT,
+        )
+        val darkBg = DuoIslandBatteryPolicy.resolveDarkBackground(
+            hasCustomSurface = hasCustomBigIslandSurface(),
+            islandTextColorMode = islandTextColorMode,
+            statusBarTintIsLight = statusBarTintIsLight,
+            regionDark = IslandTextColorHook.isCurrentRegionDark(),
+        )
+        val ringColor = DuoIslandBatteryPolicy.ringColor(level, charging, darkBg)
+        val trackColor = DuoIslandBatteryPolicy.ringTrackColor(darkBg)
+        val icon = createDuoBatteryRingIcon(level, ringColor, trackColor)
+        return DuoPayload(
+            leftText = timeText,
+            rightText = "$level%",
+            rightIcon = icon,
+            signatureSuffix = "\u0000duo:$level:$charging:$darkBg",
+        )
+    }
+
+    private val duoRingIconCache = DuoBatteryRingCache<Icon>()
+
+    private fun createDuoBatteryRingIcon(level: Int, ringColor: Int, trackColor: Int): Icon =
+        duoRingIconCache.getOrCreate(level, ringColor, trackColor) {
+            val size = 48
+            val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            val pad = 7f
+            val rect = RectF(pad, pad, size - pad, size - pad)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 6f
+                strokeCap = Paint.Cap.ROUND
+            }
+            paint.color = trackColor
+            canvas.drawOval(rect, paint)
+            paint.color = ringColor
+            canvas.drawArc(rect, -90f, DuoIslandBatteryPolicy.ringSweepAngle(level), false, paint)
+            Icon.createWithBitmap(bmp)
+        }
 
     private fun resolveKeepIslandTexts(): Pair<String, String> {
         if (!profileBoolean(PREF_KEY, false)) return " " to ""
@@ -819,6 +911,7 @@ object KeepIslandHook : BaseHook() {
     }
 
     private fun hasConfiguredKeepIslandContent(): Boolean {
+        if (isDuoIslandEnabled()) return true
         val config = contentConfig()
         val hasIslandContent = profileBoolean(PREF_KEY, false) &&
                 (config.left.any { it.isNotBlank() } || config.right.any { it.isNotBlank() })
@@ -927,6 +1020,50 @@ object KeepIslandHook : BaseHook() {
         })
     }
 
+    private fun hasCustomBigIslandSurface(): Boolean {
+        if (IslandBlurRuntime.configStore.materialFor(IslandType.BIG).isCustom) return true
+        if (ConfigManager.getBoolean("pref_island_blur_big_enabled", false)) return true
+        return ConfigManager.getString("pref_island_bg_big_path", "").isNotBlank()
+    }
+
+    private fun duoUsesStatusBarTintAdaptation(): Boolean {
+        if (!isDuoIslandEnabled()) return false
+        val islandTextColorMode = ConfigManager.getString(
+            DuoIslandBatteryPolicy.PREF_ISLAND_TEXT_COLOR_MODE,
+            DuoIslandBatteryPolicy.TEXT_COLOR_DEFAULT,
+        )
+        return DuoIslandBatteryPolicy.usesStatusBarTintAdaptation(
+            hasCustomSurface = hasCustomBigIslandSurface(),
+            islandTextColorMode = islandTextColorMode,
+        )
+    }
+
+    private fun duoUsesBackgroundAdaptation(): Boolean {
+        if (!isDuoIslandEnabled()) return false
+        val islandTextColorMode = ConfigManager.getString(
+            DuoIslandBatteryPolicy.PREF_ISLAND_TEXT_COLOR_MODE,
+            DuoIslandBatteryPolicy.TEXT_COLOR_DEFAULT,
+        )
+        return DuoIslandBatteryPolicy.usesBackgroundAdaptation(
+            hasCustomSurface = hasCustomBigIslandSurface(),
+            islandTextColorMode = islandTextColorMode,
+        )
+    }
+
+    private fun registerRegionDarkListener() {
+        if (regionDarkListenerRegistered) return
+        regionDarkListenerRegistered = true
+        IslandTextColorHook.addRegionDarkListener {
+            if (!duoUsesBackgroundAdaptation()) return@addRegionDarkListener
+            mainHandler.post {
+                val context = appContext ?: return@post
+                if (posted && duoUsesBackgroundAdaptation()) {
+                    updateKeepIslandContent(context, force = true)
+                }
+            }
+        }
+    }
+
     private fun registerStatusBarTintListener() {
         if (statusBarTintListenerRegistered) return
         statusBarTintListenerRegistered = true
@@ -935,12 +1072,13 @@ object KeepIslandHook : BaseHook() {
                 PREF_KEY_EXPAND_TEXT_COLOR_MODE,
                 EXPAND_TEXT_COLOR_WHITE,
             )
-            if (mode != EXPAND_TEXT_COLOR_FOLLOW_STATUS_BAR &&
-                mode != EXPAND_TEXT_COLOR_INVERT_STATUS_BAR
-            ) return@addReadableTintListener
+            val panelFollowsTint = mode == EXPAND_TEXT_COLOR_FOLLOW_STATUS_BAR ||
+                mode == EXPAND_TEXT_COLOR_INVERT_STATUS_BAR
+            val duoFollowsTint = duoUsesStatusBarTintAdaptation()
+            if (!panelFollowsTint && !duoFollowsTint) return@addReadableTintListener
             mainHandler.post {
                 val context = appContext ?: return@post
-                if (posted && isPanelFocusContent()) {
+                if (posted && ((panelFollowsTint && isPanelFocusContent()) || duoFollowsTint)) {
                     updateKeepIslandContent(context, force = true)
                 }
             }

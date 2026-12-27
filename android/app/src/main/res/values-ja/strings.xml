@@ -639,12 +639,6 @@
     <string name="site_data_stale">キャッシュを表示しています。最新でない場合があります</string>
     <string name="site_data_updated_at">データ更新: %1$s</string>
     <string name="retry">再試行</string>
-    <string name="donation_list">寄付者リスト</string>
-    <string name="donation_list_entry_summary">最近の支援者を表示</string>
-    <string name="donation_list_thanks">HyperIsland を応援してくださる皆様に感謝します</string>
-    <string name="donation_list_summary">%1$d 人 · 合計 ¥%2$s</string>
-    <string name="donation_amount">¥%1$s</string>
-    <string name="donation_anonymous">匿名</string>
     <string name="changelog">変更ログ</string>
     <string name="telegram">電報</string>
     <string name="references">参照プロジェクト</string>
@@ -704,7 +698,7 @@
     <string name="turkish">Türkçe</string>
     <string name="arabic">العربية</string>
     <string name="brazilian_portuguese">Português (Brasil)</string>
-    <string name="github_summary">1812z/HyperIsland</string>
+    <string name="github_summary">r3379722985-arch/HyperIsland-iOS</string>
     <string name="telegram_summary">HyperIsland_モジュール</string>
     <string name="lsposed_api">LSPosed API</string>
     <string name="update_lsposed">LSPosed バージョンを更新してください</string>
@@ -727,8 +721,6 @@
     <string name="security_center">セキュリティサービス</string>
     <string name="restart_root_required">このアプリに root 権限が付与されているか確認してください</string>
     <string name="restart_failed">再起動に失敗しました: %1$s</string>
-    <string name="support_development">サポート開発</string>
-    <string name="support_development_summary">開発者に寄付してサポートを示してください</string>
     <string name="documentation">チュートリアル</string>
     <string name="documentation_summary">クリックして使用方法のチュートリアルとよ​​くある質問を表示します</string>
     <string name="related_resources">関連リソース</string>
@@ -1178,8 +1170,6 @@
     <string name="ha_subscription_name">購読名</string><string name="ha_subscription_unnamed">名前なしの購読</string><string name="ha_trigger_entity">トリガーエンティティ</string><string name="ha_trigger_attribute">トリガー属性</string><string name="ha_display_entity">表示エンティティ</string><string name="ha_display_attribute">表示属性</string><string name="ha_display_entity_default">トリガーエンティティを使用</string><string name="ha_reference_hint">エンティティ間のプレースホルダー：{entity_id.attribute}</string><string name="ha_island_config">アイランドと通知</string><string name="ha_focus_style">フォーカススタイル</string><string name="ha_focus_style_notification">標準通知（現在利用可能）</string><string name="ha_display_mode">表示方法</string><string name="ha_display_once">条件成立時に一度だけ表示</string><string name="ha_display_persistent">条件成立中は表示</string><string name="ha_state_rotation">状態ローテーション</string><string name="ha_rotation_interval">ローテーション間隔</string><string name="ha_show_island_icon">アイコンを表示</string><string name="device_panel">デバイスパネル</string><string name="ha_device_line_1">テキスト 1 行目</string><string name="ha_device_line_2">テキスト 2 行目</string><string name="ha_device_line_3">テキスト 3 行目</string><string name="ha_device_metric_left">左側のパーセント実体</string><string name="ha_device_metric_right">右側のパーセント実体</string><string name="ha_device_icon">デバイスアイコン</string><string name="ha_device_icon_source">アイコンの取得元</string><string name="ha_device_icon_custom_image">カスタム画像</string><string name="ha_device_icon_entity">エンティティ画像</string><string name="ha_device_metric_count">下部のパーセント項目</string><string name="ha_device_metric_count_one">1</string><string name="ha_device_metric_count_two">2</string><string name="ha_image_only">画像付きのエンティティ（image/camera）のみ選択できます</string><string name="ha_percent_only">パーセント単位の実体のみ選択できます</string><string name="ha_island_icon_source">アイランドアイコン</string><string name="ha_island_icon_follow">実体に追従</string><string name="ha_island_icon_custom">カスタム</string>
     <string name="ha_charging_power">電力エンティティ</string><string name="ha_charging_current">電流エンティティ</string><string name="ha_charging_voltage">電圧エンティティ</string><string name="ha_data_sources">データソース</string><string name="ha_focus_content">フォーカス通知の内容</string><string name="ha_focus_content_entity">通知内容のデータソース</string><string name="ha_focus_content_template">通知内容</string><string name="ha_focus_title_entity">通知タイトルのデータソース</string><string name="ha_focus_title_template">通知タイトル</string><string name="ha_island_carousel_interval">アイランドの切替間隔</string><string name="ha_island_first_float">初回にアイランドを展開</string><string name="ha_island_first_float_summary">最初の表示時にアイランドを展開します</string><string name="ha_island_left_content">アイランド左側の内容</string><string name="ha_island_left_entity">アイランド左側のデータソース</string><string name="ha_island_left_template">アイランド左側のテンプレート</string><string name="ha_island_right_content">アイランド右側の内容</string><string name="ha_island_right_entity">アイランド右側のデータソース</string><string name="ha_island_right_template">アイランド右側のテンプレート</string><string name="ha_placeholder_copied">プレースホルダーをコピーしました</string><string name="ha_select_variable">変数を選択</string><string name="ha_select_variable_summary">エンティティと属性を選ぶとプレースホルダーをコピーできます</string><string name="ha_template_charging">充電</string><string name="ha_template_custom">カスタム</string><string name="ha_template_input_hint">内容を入力するか {entity.attribute} を使用</string><string name="ha_template_type">テンプレートの種類</string><string name="ha_display_keep">常時表示</string><string name="ha_display_custom">カスタム</string><string name="ha_display_seconds_hint">単位は秒、1 - %1$d</string>
 
-    <string name="notice_title">お知らせ</string>
-    <string name="notice_confirm_countdown">確認（%1$d）</string>
     <!-- 调试工具 -->
     <string name="debug_tools">デバッグツール</string>
     <string name="debug_tools_description">デバッグ専用です。一般ユーザーは有効にしないでください。</string>
@@ -1234,4 +1224,73 @@
     <string name="island_panel_voltage">電圧</string>
     <string name="island_panel_battery_level">バッテリー残量</string>
     <string name="island_panel_temperature">温度</string>
+    <string name="about_fork_title">オープンソース改変版</string>
+    <string name="about_fork_summary">1812z/HyperIsland を GPL-3.0 に基づいて改変したビルドです。公式版とは署名が異なるため、インストール前に公式版をアンインストールしてください（事前に設定のバックアップを推奨）。</string>
+    <string name="env_check_api_title">フレームワークとリモート設定</string>
+    <string name="env_check_api_disconnected">Xposed サービス未接続</string>
+    <string name="env_check_api_low">API %1$d（API %2$d 以上が必要）</string>
+    <string name="env_check_remote_prefs_ok">API %1$d · リモート設定利用可能</string>
+    <string name="env_check_remote_prefs_unavailable">API %1$d · リモート設定利用不可</string>
+    <string name="env_check_scope_title">スコープ状態</string>
+    <string name="env_check_scope_checked">有効</string>
+    <string name="env_check_scope_unchecked">未選択</string>
+    <string name="env_check_scope_item">%1$s：%2$s</string>
+    <string name="env_check_scope_unknown">先に Xposed マネージャーでモジュールを有効にしてください</string>
+    <string name="env_check_focus_title">フォーカス通知ホワイトリスト</string>
+    <string name="env_check_focus_all_ready">解除済み（システムUI・XMSF）</string>
+    <string name="env_check_focus_disabled">未有効</string>
+    <string name="env_check_focus_need_xmsf_scope">有効済み、反映にはスコープで XMSF を選択してください</string>
+    <string name="env_check_focus_systemui_only">システムUIのみ解除済み（XMSF 認証はオフ）</string>
+    <string name="env_check_loading">確認中…</string>
+    <string name="expand_animation_ios">iOS スプリング</string>
+    <string name="ext_screen_recorder_icon_ios">iOS 赤ドット</string>
+    <string name="preset_builtin_ios_section">内蔵 iOS 風プリセット</string>
+    <string name="preset_builtin_author">内蔵</string>
+    <string name="preset_builtin_apply">適用</string>
+    <string name="preset_builtin_ios_pure_black_title">iOS ピュアブラック</string>
+    <string name="preset_builtin_ios_pure_black_summary">純黒 OLED カプセルとガウスぼかし、iOS スプリングアニメーション</string>
+    <string name="preset_builtin_ios_liquid_glass_title">iOS リキッドグラス</string>
+    <string name="preset_builtin_ios_liquid_glass_summary">低ブラー半透明ソフトガラス、繊細な縁取り、iOS スプリングアニメーション</string>
+    <string name="preset_applied_restart_title">プリセットを適用しました</string>
+    <string name="preset_applied_restart_message">%1$d 件の設定を適用しました。すべての変更を反映するにはシステムUIを再起動してください。フォーカス通知認証・画面録画アイランド・クリップボード変換は XMSF・画面録画・セキュリティの再起動も必要です。</string>
+    <string name="preset_applied_restart_now">システムUIを再起動</string>
+    <string name="preset_applied_restart_later">あとで</string>
+    <string name="update_check_fork_notice">これはコミュニティ製のオープンソース iOS 風改変版です。公式版とは署名が異なるため、公式アップデートを上書きインストールしないでください。</string>
+    <!-- R5 Phase 2 (3.3.9-ios.1) -->
+    <string name="outline_style">輪郭スタイル</string>
+    <string name="outline_style_summary">アイランドとフォーカス通知に繊細な細線プリセットを適用</string>
+    <string name="outline_style_subtle_light">ソフトライト</string>
+    <string name="outline_style_crisp_white">クリアホワイト</string>
+    <string name="outline_style_tinted_dark">ダークティント</string>
+    <string name="outline_width">輪郭の太さ</string>
+    <string name="outline_opacity">輪郭の不透明度</string>
+    <string name="privacy_island_duration">表示時間</string>
+    <string name="ext_status_bar_custom_section">ステータスバーのカスタマイズ</string>
+    <string name="ext_status_bar_hide_all">ステータスバー全体を非表示</string>
+    <string name="ext_status_bar_hide_all_summary">ステータスバー全体を非表示にし、オフ時に即座に復元します</string>
+    <string name="ext_status_bar_icon_scale">ステータスアイコンのサイズ</string>
+    <string name="ext_status_bar_icon_offset_x">ステータスアイコンの水平位置</string>
+    <string name="island_balance_auto_fill">アイランド自動補完</string>
+    <string name="island_balance_auto_fill_summary">片側が消えたときに空いたスロットを自動で埋めます</string>
+    <string name="default_app_island_strategy">デフォルトアプリのアイランド方針</string>
+    <string name="default_app_island_strategy_summary">ホワイトリスト未登録アプリのアイランド表示を制御</string>
+    <string name="default_app_strategy_manual">ホワイトリストのみ（デフォルト）</string>
+    <string name="default_app_strategy_messaging">メッセージと通話のみ</string>
+    <string name="default_app_strategy_all">常駐以外の全アプリ</string>
+    <string name="pet_outer_glow">フォーカス通知の外周グロー</string>
+    <string name="pet_outer_glow_summary">独立ペットアイランドとフォーカス通知に外周グローを追加</string>
+    <string name="hotspot_island">ホットスポットアイランド</string>
+    <string name="ext_hotspot_summary">テザリング状態・接続台数・通信量（%1$s）</string>
+    <string name="ext_hotspot_enable">ホットスポットアイランドを有効化</string>
+    <string name="ext_hotspot_enable_summary">テザリング有効時に接続台数・速度・通信量を表示</string>
+    <string name="ext_hotspot_show_when_empty">接続台数 0 でも表示</string>
+    <string name="ext_hotspot_show_when_empty_summary">接続デバイスが 0 台でもホットスポットアイランドを表示し続けます</string>
+    <string name="ext_hotspot_left_mode">左側の内容</string>
+    <string name="ext_hotspot_right_mode">右側の内容</string>
+    <string name="ext_hotspot_mode_clients">接続台数</string>
+    <string name="ext_hotspot_mode_speed">リアルタイム速度</string>
+    <string name="ext_hotspot_mode_traffic">今回の通信量</string>
+    <string name="ext_hotspot_icon_color">ホットスポットアイコン色</string>
+    <string name="duo_island_mode">Duo アイランドモード</string>
+    <string name="duo_island_mode_summary">左に時刻、右にコントラスト適応バッテリーリングを表示（10% 未満で赤色）</string>
 </resources>

@@ -10,9 +10,33 @@ import java.lang.ref.WeakReference
 import java.util.Collections
 import java.util.WeakHashMap
 
+/** Pure-JVM dispatch policy separating SoftGlass cleanup from non-SoftGlass cleanup. */
+internal object NoContentCleanupPolicy {
+    fun dispatch(
+        leavingSoft: Boolean,
+        onReleaseSoftGlass: () -> Unit,
+        onClearSoftOuter: () -> Unit,
+        onDeactivateOuter: () -> Unit,
+    ) {
+        if (leavingSoft) {
+            try {
+                onReleaseSoftGlass()
+            } catch (_: Throwable) {
+            }
+            try {
+                onClearSoftOuter()
+            } catch (_: Throwable) {
+                onDeactivateOuter()
+            }
+        } else {
+            onDeactivateOuter()
+        }
+    }
+}
+
 internal class IslandNoContentCleanup(
     private val mainHandler: Handler,
-    private val onCleanup: (Any, View, java.lang.reflect.Field, String) -> Unit,
+    private val onCleanup: (Any, View, java.lang.reflect.Field, String, Boolean) -> Unit,
 ) {
     fun hasPending(): Boolean = pendingNoContentCleanups.isNotEmpty()
 
@@ -27,6 +51,7 @@ internal class IslandNoContentCleanup(
         stateField: java.lang.reflect.Field,
         backgroundViewField: java.lang.reflect.Field,
         outerDrawableField: java.lang.reflect.Field,
+        leavingSoft: Boolean = false,
     ) {
         cancelNoContentCleanup(contentView)
         val contentRef = WeakReference(contentView)
@@ -44,6 +69,7 @@ internal class IslandNoContentCleanup(
             stateField,
             backgroundViewField,
             outerDrawableField,
+            leavingSoft,
         )
         mainHandler.postDelayed(cleanup, NO_CONTENT_CLEANUP_TIMEOUT_MS)
     }
@@ -64,7 +90,7 @@ internal class IslandNoContentCleanup(
         val backgroundView = runCatching {
             pending.backgroundViewField.get(contentView) as? View
         }.getOrNull() ?: return
-        onCleanup(contentView, backgroundView, pending.outerDrawableField, reason)
+        onCleanup(contentView, backgroundView, pending.outerDrawableField, reason, pending.leavingSoft)
     }
 
     /** SystemUI toggles this flag from both Folme completion and cancellation callbacks. */
@@ -98,6 +124,7 @@ internal class IslandNoContentCleanup(
         val stateField: java.lang.reflect.Field,
         val backgroundViewField: java.lang.reflect.Field,
         val outerDrawableField: java.lang.reflect.Field,
+        val leavingSoft: Boolean,
     )
 
     private companion object {

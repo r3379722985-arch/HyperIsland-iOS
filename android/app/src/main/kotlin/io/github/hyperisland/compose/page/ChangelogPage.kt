@@ -106,9 +106,13 @@ internal fun ChangelogPage(onBack: () -> Unit) {
     ) {
         item {
             ChangelogHeaderCard(
-                updateUrl = feed?.newest
-                    ?.takeIf { UpdateService.isNewer(it.version, BuildConfig.VERSION_NAME) }
-                    ?.downloadUrl,
+                updateUrl = if (shouldShowOfficialChangelogDownload(BuildConfig.VERSION_NAME)) {
+                    feed?.newest
+                        ?.takeIf { UpdateService.isNewer(it.version, BuildConfig.VERSION_NAME) }
+                        ?.downloadUrl
+                } else {
+                    null
+                },
             )
         }
 
@@ -131,6 +135,7 @@ internal fun ChangelogPage(onBack: () -> Unit) {
                             expanded + release.version
                         }
                     },
+                    showDownloadButton = shouldShowOfficialChangelogDownload(BuildConfig.VERSION_NAME),
                     onDownload = { context.openInBrowser(release.downloadUrl) },
                 )
             }
@@ -230,11 +235,15 @@ private fun ChangelogHeaderCard(updateUrl: String?) {
     }
 }
 
+internal fun shouldShowOfficialChangelogDownload(versionName: String): Boolean =
+    !UpdateService.isForkBuild(versionName)
+
 @Composable
 private fun ReleaseCard(
     release: ReleaseEntry,
     expanded: Boolean,
     onToggle: () -> Unit,
+    showDownloadButton: Boolean,
     onDownload: () -> Unit,
 ) {
     AppCard(modifier = Modifier.fillMaxWidth()) {
@@ -263,8 +272,10 @@ private fun ReleaseCard(
                         )
                     }
                 }
-                Spacer(Modifier.width(10.dp))
-                ReleaseActionButton(label = stringResource(R.string.changelog_download), onClick = onDownload)
+                if (showDownloadButton) {
+                    Spacer(Modifier.width(10.dp))
+                    ReleaseActionButton(label = stringResource(R.string.changelog_download), onClick = onDownload)
+                }
             }
             if (expanded) {
                 Spacer(Modifier.height(10.dp))

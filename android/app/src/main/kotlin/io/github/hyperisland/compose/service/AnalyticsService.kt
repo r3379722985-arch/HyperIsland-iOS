@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import android.util.Log
 import com.aptabase.EnvironmentInfo
+import io.github.hyperisland.BuildConfig
 import io.github.hyperisland.utils.DevelopmentEnvironmentInfoProvider
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -20,6 +21,7 @@ internal object AnalyticsService {
 
     @Synchronized
     fun trackEnvironmentSnapshot(context: Context, isNewUser: Boolean) {
+        if (UpdateService.isForkBuild(BuildConfig.VERSION_NAME)) return
         val appContext = context.applicationContext
         if (Application.getProcessName() != appContext.packageName) return
         if (!PrivacyConsentStore.isAccepted(appContext)) return

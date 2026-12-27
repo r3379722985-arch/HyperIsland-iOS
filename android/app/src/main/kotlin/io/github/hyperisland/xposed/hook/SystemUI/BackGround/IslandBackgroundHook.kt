@@ -173,6 +173,7 @@ object IslandBackgroundHook : BaseHook() {
     override fun onInit(module: XposedModule, param: PackageLoadedParam) {
         hookModule = module
         images.reloadBackgroundSources(module)
+        onClassLoaderLoaded(module, param.defaultClassLoader)
         hookDynamicClassLoaders(module)
     }
 
@@ -219,12 +220,13 @@ object IslandBackgroundHook : BaseHook() {
                 hookUpdateBackgroundBg(module, contentViewClass)
 
                 if (os4Updater != null) {
-                    runCatching {
-                        classLoader.loadClass(
-                            "miui.systemui.dynamicisland.window.content.DynamicIslandContentView",
-                        )
-                    }.getOrNull()?.let { realContentClass ->
-                        hookOs4InitialContentLayers(module, realContentClass)
+                    listOf(
+                        "miui.systemui.dynamicisland.window.content.DynamicIslandContentView",
+                        "miui.systemui.dynamicisland.window.content.DynamicIslandContentFakeView",
+                    ).forEach { name ->
+                        runCatching { classLoader.loadClass(name) }
+                            .getOrNull()
+                            ?.let { contentCls -> hookOs4InitialContentLayers(module, contentCls) }
                     }
                     hookOs4PropertyUpdater(module, os4Updater, contentViewClass)
                 } else {
@@ -771,13 +773,37 @@ object IslandBackgroundHook : BaseHook() {
         }
     }
 
-    /** The class moved packages in some OS4 beta builds, so probe both binary names. */
+    /**
+     * The class moved packages across OS4 builds (ui / p110ui / p120ui / ...),
+     * so probe known binary names first and then fall back to structural discovery
+     * via DynamicIslandAnimationDelegate fields and method return types.
+     */
     private fun findOs4PropertyUpdater(classLoader: ClassLoader): Class<*>? {
-        return sequenceOf(
-            "miui.systemui.dynamicisland.anim.ui.animator.IslandPropertyUpdater",
-            "miui.systemui.dynamicisland.anim.p110ui.animator.IslandPropertyUpdater",
-        ).mapNotNull { name -> runCatching { classLoader.loadClass(name) }.getOrNull() }
+        val byName = sequenceOf("ui", "p110ui", "p120ui", "p130ui", "p140ui")
+            .mapNotNull { pkg ->
+                runCatching {
+                    classLoader.loadClass("miui.systemui.dynamicisland.anim.$pkg.animator.IslandPropertyUpdater")
+                }.getOrNull()
+            }
             .firstOrNull()
+        if (byName != null) return byName
+
+        val delegateClass = runCatching {
+            classLoader.loadClass("miui.systemui.dynamicisland.anim.DynamicIslandAnimationDelegate")
+        }.getOrNull() ?: return null
+
+        val candidates = sequence {
+            delegateClass.declaredFields.forEach { yield(it.type) }
+            delegateClass.declaredMethods.forEach { yield(it.returnType) }
+        }.distinct()
+
+        return candidates.firstOrNull { candidate ->
+            val hasViewField = runCatching { candidate.getDeclaredField("view") }.isSuccess
+            hasViewField && (
+                candidate.simpleName == "IslandPropertyUpdater" ||
+                    candidate.declaredMethods.any { it.name == "updateContainer" && it.parameterCount == 1 }
+            )
+        }
     }
 
     /** Removes OS4's XML-provided black container before a restored island can be shown. */
@@ -785,9 +811,11 @@ object IslandBackgroundHook : BaseHook() {
         if (!hookedOs4ContentClasses.add(contentClass)) return
         val method = runCatching { contentClass.getDeclaredMethod("onFinishInflate") }
             .getOrNull() ?: return
-        val containerMethod = runCatching { contentClass.getMethod("getContainer") }
-            .getOrNull() ?: return
+        val containerMethod = runCatching { contentClass.getMethod("getContainer") }.getOrNull()
+            ?: runCatching { contentClass.getMethod("getFakeContainer") }.getOrNull()
+            ?: return
         val maskMethod = runCatching { contentClass.getMethod("getMask") }.getOrNull()
+            ?: runCatching { contentClass.getMethod("getFakeMask") }.getOrNull()
         method.isAccessible = true
         module.profiledHook("IslandBackgroundHook", method).intercept { chain ->
             val result = chain.proceed()
@@ -826,6 +854,9 @@ object IslandBackgroundHook : BaseHook() {
         try {
             val viewField = updaterClass.getDeclaredField("view").apply { isAccessible = true }
             val access = createManagedLayerAccess(contentViewClass, includeOs4Mask = true)
+            val fakeViewMethod = runCatching {
+                contentViewClass.getMethod("getFakeView").apply { isAccessible = true }
+            }.getOrNull()
             val methods = updaterClass.declaredMethods.filter {
                 it.name == "updateContainer" && it.parameterCount == 1
             }
@@ -837,7 +868,13 @@ object IslandBackgroundHook : BaseHook() {
                     if (!anyManagedOuterVisual()) return@intercept result
                     runCatching { viewField.get(chain.thisObject) }
                         .getOrNull()
-                        ?.let { clearManagedLayers(it, access) }
+                        ?.let { contentView ->
+                            clearManagedLayers(contentView, access)
+                            val fakeView = runCatching { fakeViewMethod?.invoke(contentView) }.getOrNull()
+                            if (fakeView != null && fakeView !== contentView && contentViewClass.isInstance(fakeView)) {
+                                clearManagedLayers(fakeView, access)
+                            }
+                        }
                     result
                 }
             }

@@ -125,6 +125,12 @@ internal fun PrivacyIslandPage(
                     choices = listOf(PrivacyIslandSide.HIDDEN, PrivacyIslandSide.RIGHT, PrivacyIslandSide.LEFT),
                     selected = options.applicationNameSide,
                 ) { side -> update(options.moveApplicationName(side)) }
+                DurationSlider(
+                    title = stringResource(R.string.privacy_island_duration),
+                    value = options.takeoverDurationSeconds,
+                    range = PrivacyIslandOptions.TAKEOVER_DURATION_RANGE,
+                    defaultValue = PrivacyIslandOptions.DEFAULT_TAKEOVER_DURATION_SECONDS,
+                ) { value -> update(options.copy(takeoverDurationSeconds = value)) }
                 ArrowPreference(
                     title = stringResource(R.string.privacy_island_permission_types),
                     insideMargin = SettingsItemMargin,
@@ -230,6 +236,32 @@ internal fun PrivacyIslandPage(
             }
         }
     }
+}
+
+@Composable
+private fun DurationSlider(
+    title: String,
+    value: Int,
+    range: IntRange,
+    defaultValue: Int,
+    onCommit: (Int) -> Unit,
+) {
+    var draft by remember(value) { mutableIntStateOf(value.coerceIn(range)) }
+    PreferenceSlider(
+        title = title,
+        icon = null,
+        value = draft.toFloat(),
+        valueText = stringResource(R.string.seconds_value, draft),
+        valueRange = range.first.toFloat()..range.last.toFloat(),
+        steps = range.last - range.first - 1,
+        resetVisible = draft != defaultValue,
+        onReset = {
+            draft = defaultValue
+            onCommit(draft)
+        },
+        onValueChange = { draft = it.roundToInt().coerceIn(range) },
+        onValueChangeFinished = { onCommit(draft) },
+    )
 }
 
 @Composable

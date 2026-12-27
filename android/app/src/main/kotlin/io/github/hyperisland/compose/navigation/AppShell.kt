@@ -46,7 +46,6 @@ import io.github.hyperisland.compose.component.BarBlurHost
 import io.github.hyperisland.compose.component.LocalRootBottomBarPadding
 import io.github.hyperisland.compose.component.LiquidGlassNavigationBar
 import io.github.hyperisland.compose.component.LAYER_EXIT_DURATION
-import io.github.hyperisland.compose.component.NoticeDialogHost
 import io.github.hyperisland.compose.component.PredictiveNavigationBackHandler
 import io.github.hyperisland.compose.component.PredictiveNavigationBackdrop
 import io.github.hyperisland.compose.component.PredictiveNavigationLayer
@@ -65,7 +64,6 @@ import io.github.hyperisland.compose.data.rememberLongPreference
 import io.github.hyperisland.compose.page.AppsPage
 import io.github.hyperisland.compose.page.AboutPage
 import io.github.hyperisland.compose.page.ChangelogPage
-import io.github.hyperisland.compose.page.DonorsPage
 import io.github.hyperisland.compose.page.apps.NotificationChannelsPage
 import io.github.hyperisland.compose.page.apps.channel.ChannelEditorPage
 import io.github.hyperisland.compose.page.apps.channel.BatchChannelSettingsPage
@@ -101,6 +99,7 @@ import io.github.hyperisland.compose.page.settings.ThemeSettingsPage
 import io.github.hyperisland.compose.page.settings.WallpaperSettingsPage
 import io.github.hyperisland.compose.page.settings.extensions.BluetoothIslandPage
 import io.github.hyperisland.compose.page.settings.extensions.ChargeIslandPage
+import io.github.hyperisland.compose.page.settings.extensions.HotspotIslandPage
 import io.github.hyperisland.compose.page.settings.extensions.DownloadManagerHookPage
 import io.github.hyperisland.compose.page.settings.extensions.FaceUnlockIslandPage
 import io.github.hyperisland.compose.page.settings.extensions.HeartRateIslandPage
@@ -117,9 +116,6 @@ import io.github.hyperisland.compose.page.settings.extensions.SystemUiHookPage
 import io.github.hyperisland.compose.page.settings.extensions.ExtensionSettingsDetail
 import io.github.hyperisland.compose.page.settings.extensions.XmsfHookPage
 import io.github.hyperisland.compose.service.UpdateService
-import io.github.hyperisland.compose.service.AppNotice
-import io.github.hyperisland.compose.service.HubClient
-import io.github.hyperisland.compose.service.NoticeService
 import io.github.hyperisland.compose.theme.DEFAULT_PREDICTIVE_BACK_TRANSLATION_PERCENT
 import io.github.hyperisland.compose.theme.LocalNavigationBarGlassSettings
 import io.github.hyperisland.compose.theme.PREF_PREDICTIVE_BACK_MAX_TRANSLATION
@@ -128,9 +124,7 @@ import io.github.hyperisland.compose.theme.isGlassEnabled
 import io.github.hyperisland.compose.theme.rememberNavigationBarStyle
 import io.github.hyperisland.compose.theme.uiGlassMaterial
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBar
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBarItem
 import top.yukonga.miuix.kmp.basic.FloatingToolbarDefaults
@@ -192,8 +186,8 @@ internal fun HyperIslandApp(
     val scope = rememberCoroutineScope()
     val rootSnackbarState = remember { SnackbarHostState() }
     val alreadyLatestMessage = stringResource(R.string.already_latest)
+    val forkUpdateNotice = stringResource(R.string.update_check_fork_notice)
     var updateDialogState by remember { mutableStateOf<UpdateDialogState?>(null) }
-    var notice by remember { mutableStateOf<AppNotice?>(null) }
     var isCheckingUpdate by remember { mutableStateOf(false) }
     val navigationBarStyle = rememberNavigationBarStyle(prefs)
     val navigationBarGlass = LocalNavigationBarGlassSettings.current
@@ -357,6 +351,12 @@ internal fun HyperIslandApp(
     }
 
     fun requestUpdateCheck(showUpToDate: Boolean) {
+        if (UpdateService.isForkBuild(BuildConfig.VERSION_NAME)) {
+            if (showUpToDate) {
+                scope.launch { rootSnackbarState.showSnackbar(forkUpdateNotice) }
+            }
+            return
+        }
         if (isCheckingUpdate) return
         isCheckingUpdate = true
         scope.launch {
@@ -385,21 +385,10 @@ internal fun HyperIslandApp(
     }
 
     LaunchedEffect(prefs) {
-        if (prefs.getBoolean(PREF_CHECK_UPDATE_ON_LAUNCH, true)) {
+        if (!UpdateService.isForkBuild(BuildConfig.VERSION_NAME) &&
+            prefs.getBoolean(PREF_CHECK_UPDATE_ON_LAUNCH, true)
+        ) {
             requestUpdateCheck(showUpToDate = false)
-        }
-    }
-
-    // 公告：每次冷启动拉一次。版本范围与系统版本由服务端筛（见 Hub 的 _lib/notice.js），
-    // 客户端只比对哈希 —— 关过的就不再弹，服务端改了正文（哈希变了）就再弹一次。
-    // 失败一律静默：公告是锦上添花，网络不通时不该在启动路径上留下任何痕迹。
-    LaunchedEffect(prefs) {
-        val fetched = runCatching {
-            val hyperOs = withContext(Dispatchers.IO) { NoticeService.hyperOsVersionName() }
-            HubClient.notice(BuildConfig.VERSION_NAME, hyperOs)
-        }.getOrNull()
-        if (fetched != null && !NoticeService.isDismissed(context, fetched.hash)) {
-            notice = fetched
         }
     }
 
@@ -513,7 +502,6 @@ internal fun HyperIslandApp(
                                         appsSelectedMode = 1
                                         pagerScope.launch { pagerState.animateScrollToPage(destinations.indexOf(RootDestination.Apps)) }
                                     },
-                                    onOpenDonors = { openSettingsDetail(SettingsDetail.Donors) },
                                 )
                                 RootDestination.Apps -> AppsPage(
                                     prefs = prefs,
@@ -673,7 +661,6 @@ internal fun HyperIslandApp(
                                 SettingsDetail.Other -> IslandOtherPage(prefs, ::closeDetail)
                                 SettingsDetail.References -> ReferencesPage(::closeDetail)
                                 SettingsDetail.Changelog -> ChangelogPage(::closeDetail)
-                                SettingsDetail.Donors -> DonorsPage(::closeDetail)
                                 SettingsDetail.BackupRestore -> BackupRestorePage(::closeDetail)
                                 SettingsDetail.DebugTools -> DebugToolsPage(
                                     prefs = prefs,
@@ -863,15 +850,6 @@ internal fun HyperIslandApp(
             }
         },
     )
-
-    // 优先显示更新提示。关闭后再展示公告，并从头开始倒计时。
-    NoticeDialogHost(
-        notice = notice.takeIf { updateDialogState == null },
-        onConfirm = { shown ->
-            NoticeService.markDismissed(context, shown.hash)
-            notice = null
-        },
-    )
 }
 
 @Composable
@@ -888,6 +866,7 @@ private fun ExtensionSubDetailPage(
         ExtensionSettingsDetail.LockscreenNegativePage -> LockscreenNegativePage(prefs, onBack)
         ExtensionSettingsDetail.MusicIslandSpectrum -> MusicIslandSpectrumPage(prefs, onBack)
         ExtensionSettingsDetail.PrivacyIsland -> PrivacyIslandPage(prefs, onBack)
+        ExtensionSettingsDetail.Hotspot -> HotspotIslandPage(prefs, onBack)
         null -> Unit
     }
 }

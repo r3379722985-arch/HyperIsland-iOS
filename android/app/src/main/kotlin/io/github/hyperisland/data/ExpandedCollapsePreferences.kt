@@ -3,6 +3,10 @@ package io.github.hyperisland.data
 /** Percentages: transparency 0 = opaque; blur 100 = the system's full content self-blur. */
 object ExpandedCollapsePreferences {
     const val TYPE = "pref_expand_animation_type"
+    const val TYPE_SYSTEM = "system"
+    const val TYPE_LIVELY = "lively"
+    const val TYPE_IOS = "ios"
+    fun isCustomType(type: String): Boolean = type == TYPE_LIVELY || type == TYPE_IOS
     const val REBOUND = "pref_expand_animation_rebound"
     const val PRESS_TILT = "pref_expand_animation_press_tilt"
     const val RETURN_OVERSHOOT = "pref_expand_animation_return_overshoot"

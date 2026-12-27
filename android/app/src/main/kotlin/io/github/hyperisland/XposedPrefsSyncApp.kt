@@ -219,12 +219,17 @@ class XposedPrefsSyncApp : Application(), XposedServiceHelper.OnServiceListener 
 
     fun getFrameworkInfo(): Map<String, Any> {
         val service = xposedService ?: throw IllegalStateException("XposedService is not ready")
+        val remotePrefsAvailable = runCatching {
+            service.getRemotePreferences(RemotePrefsRouting.CORE_NAME)
+            true
+        }.getOrDefault(false)
         return mapOf(
             "apiVersion" to service.apiVersion,
             "frameworkName" to service.frameworkName,
             "frameworkVersion" to service.frameworkVersion,
             "frameworkVersionCode" to service.frameworkVersionCode,
-            "scope" to service.scope
+            "scope" to service.scope,
+            "remotePrefsAvailable" to remotePrefsAvailable
         )
     }
 

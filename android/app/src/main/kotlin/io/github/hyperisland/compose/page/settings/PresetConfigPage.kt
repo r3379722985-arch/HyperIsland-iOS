@@ -8,7 +8,10 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -33,12 +36,21 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.hyperisland.compose.component.imageVector
 import io.github.hyperisland.R
 import io.github.hyperisland.compose.component.AppActionButton
+import io.github.hyperisland.compose.component.AppActionTextButton
+import io.github.hyperisland.compose.component.AppCard
+import io.github.hyperisland.compose.component.AppDialog
 import io.github.hyperisland.compose.component.PageSearchField
+import io.github.hyperisland.compose.component.RestartScopeDialog
+import io.github.hyperisland.compose.data.BuiltInIosPresets
 import io.github.hyperisland.compose.component.PageTabRow
 import io.github.hyperisland.compose.component.DetailGridPage
 import io.github.hyperisland.compose.component.PageTopBarIconButton
@@ -87,6 +99,15 @@ private const val PresetWideLandscapeColumns = 4
 
 /** 宽屏下单卡宽度上限，超过就继续增列（超宽窗口 / 桌面模式不会出现超宽卡片）。 */
 private val PresetWideCardMaxWidth = 480.dp
+
+/** 含进程启动期才读取开关的分节；应用这些分节后弹出重启引导，其余分节保留原 snackbar 提示。 */
+private val RestartRequiredPresetSections = setOf(
+    "ext_smooth_island",
+    "ext_xmsf",
+    "ext_screen_recorder",
+    "ext_security_center",
+    "ext_disable_status_bar_privacy_dot",
+)
 
 /** 手机端网格列规则：内容宽度自适应，从 128dp 起分列（保持原有显示效果）。 */
 private val PresetPhoneColumns = GridCells.Adaptive(minSize = 128.dp)
@@ -142,6 +163,7 @@ internal fun PresetConfigPage(
     onPresetImportOpened: (String) -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     // 宽屏（平板 / 折叠屏展开 / 桌面模式）判定：只影响卡片尺寸与网格列数
     val configuration = LocalConfiguration.current
@@ -268,6 +290,9 @@ internal fun PresetConfigPage(
 
     var showNewSheet by remember { mutableStateOf(false) }
     var showResetDialog by remember { mutableStateOf(false) }
+    var restartPromptCount by remember { mutableStateOf<Int?>(null) }
+    var showRestartScopeDialog by remember { mutableStateOf(false) }
+    val builtinIosPresets = remember(context, configuration) { BuiltInIosPresets.all(context) }
     var applyTarget by remember { mutableStateOf<ConfigPreset?>(null) }
     var applySheetShown by remember { mutableStateOf(false) }
     var browserImport by remember { mutableStateOf(false) }
@@ -289,8 +314,9 @@ internal fun PresetConfigPage(
     // 「修改配置」的目标（新建配置 sheet 的复用入口）。
     var modifyTarget by remember { mutableStateOf<ConfigPreset?>(null) }
     var modifySheetShown by remember { mutableStateOf(false) }
-    // 应用成功后待弹出的提示条数；等 bottom sheet 关闭动画结束再展示。
+    // 应用成功后待弹出的提示条数与是否需要重启引导；等 bottom sheet 关闭动画结束再展示。
     var appliedCount by remember { mutableStateOf<Int?>(null) }
+    var appliedNeedsRestart by remember { mutableStateOf(false) }
     // 上传 / 复制成功后待弹出到页面底部的提示；等 sheet 关闭动画结束再展示。
     var sheetMessage by remember { mutableStateOf<String?>(null) }
 
@@ -385,9 +411,46 @@ internal fun PresetConfigPage(
             if (keyword.isBlank()) sortedPresets else sortedPresets.filter { it.matchesQuery(keyword) }
         }
         val showLoadError = tab != PresetTab.Mine && presetCloudState.initialLoadFailed && !presetCloudState.refreshing
-        val emptyHintVisible = tab == PresetTab.Mine || presetCloudState.loaded
         val emptyLabel = stringResource(R.string.preset_list_empty)
+        val filteredBuiltinPresets = remember(tab, builtinIosPresets, keyword) {
+            if (tab != PresetTab.Mine) emptyList()
+            else if (keyword.isBlank()) builtinIosPresets
+            else builtinIosPresets.filter { it.matchesQuery(keyword) }
+        }
+        val emptyHintVisible = (tab == PresetTab.Mine && filteredBuiltinPresets.isEmpty()) ||
+            (tab != PresetTab.Mine && presetCloudState.loaded)
         val pageItems: LazyGridScope.() -> Unit = {
+            if (filteredBuiltinPresets.isNotEmpty()) {
+                item(key = "builtin_ios_header", span = { GridItemSpan(maxLineSpan) }) {
+                    Text(
+                        text = stringResource(R.string.preset_builtin_ios_section),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.padding(top = 4.dp, bottom = 2.dp, start = 4.dp),
+                    )
+                }
+                items(
+                    items = filteredBuiltinPresets,
+                    key = { it.id },
+                    span = { GridItemSpan(maxLineSpan) },
+                ) { preset ->
+                    BuiltInIosPresetCard(
+                        preset = preset,
+                        enabled = !savingLocally,
+                        onOpenDetail = {
+                            browserImport = false
+                            applyTarget = preset
+                            applySheetShown = true
+                        },
+                        onQuickApply = {
+                            browserImport = false
+                            applyTarget = preset
+                            applySheetShown = true
+                        },
+                    )
+                }
+            }
             items(filteredPresets, key = { it.id }) { preset ->
                 PresetConfigCard(
                     preset = preset,
@@ -464,6 +527,55 @@ internal fun PresetConfigPage(
         },
     )
 
+    restartPromptCount?.let { count ->
+        AppDialog(
+            show = true,
+            title = stringResource(R.string.preset_applied_restart_title),
+            onDismissRequest = { restartPromptCount = null },
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.preset_applied_restart_message, count),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    fontSize = 14.sp,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    AppActionTextButton(
+                        text = stringResource(R.string.preset_applied_restart_later),
+                        onClick = { restartPromptCount = null },
+                        modifier = Modifier.weight(1f),
+                    )
+                    AppActionTextButton(
+                        text = stringResource(R.string.preset_applied_restart_now),
+                        onClick = {
+                            restartPromptCount = null
+                            showRestartScopeDialog = true
+                        },
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+    }
+
+    RestartScopeDialog(
+        show = showRestartScopeDialog,
+        onDismiss = { showRestartScopeDialog = false },
+        preselectedPackages = setOf(
+            "com.android.systemui",
+            "com.xiaomi.xmsf",
+            "com.miui.screenrecorder",
+            "com.miui.securitycenter",
+        ),
+    )
+
     ResetConfigDialog(
         show = showResetDialog,
         sections = sectionTree,
@@ -491,9 +603,15 @@ internal fun PresetConfigPage(
                 // sheet 里可能刚缓存过云端正文（或反之），角标要跟着重算。
                 hubCacheRevision++
                 appliedCount?.let { count ->
+                    val needsRestart = appliedNeedsRestart
                     appliedCount = null
-                    scope.launch {
-                        snackbarState.showSnackbar(context.getString(R.string.preset_applied_count, count))
+                    appliedNeedsRestart = false
+                    if (needsRestart) {
+                        restartPromptCount = count
+                    } else {
+                        scope.launch {
+                            snackbarState.showSnackbar(resources.getString(R.string.preset_applied_count, count))
+                        }
                     }
                 }
                 sheetMessage?.let { message ->
@@ -532,6 +650,7 @@ internal fun PresetConfigPage(
                     },
                     onComplete = { count ->
                         appliedCount = count
+                        appliedNeedsRestart = selectedSectionIds.any { it in RestartRequiredPresetSections }
                         applySheetShown = false
                     },
                 )
@@ -596,3 +715,54 @@ private fun ConfigPreset.matchesQuery(keyword: String): Boolean =
     title.contains(keyword, ignoreCase = true) ||
         content.contains(keyword, ignoreCase = true) ||
         author.contains(keyword, ignoreCase = true)
+
+@Composable
+private fun BuiltInIosPresetCard(
+    preset: ConfigPreset,
+    enabled: Boolean,
+    onOpenDetail: () -> Unit,
+    onQuickApply: () -> Unit,
+) {
+    AppCard(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onOpenDetail,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = preset.title,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MiuixTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = preset.content,
+                    fontSize = 13.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            AppActionButton(
+                onClick = onQuickApply,
+                enabled = enabled,
+                colors = ButtonDefaults.buttonColorsPrimary(),
+            ) {
+                Text(
+                    text = stringResource(R.string.preset_builtin_apply),
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}

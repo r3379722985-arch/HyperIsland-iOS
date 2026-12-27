@@ -19,7 +19,7 @@ object ExpandedLivelyAnimationHook : BaseHook() {
     private data class Transition(
         val expanding: Boolean, val bounce: Boolean,
         val curve: String, val keepContentSize: Boolean,
-        val momentum: Float,
+        val momentum: Float, val iosStyle: Boolean,
     )
     private val transition = ThreadLocal<Transition>()
     private val hooked = Collections.synchronizedSet(
@@ -32,7 +32,7 @@ object ExpandedLivelyAnimationHook : BaseHook() {
 
     override fun getTag() = "HyperIsland[ExpandedLively]"
     internal fun isReboundEnabled() = rebound &&
-        animationType == "lively"
+        ExpandedCollapsePreferences.isCustomType(animationType)
     override fun onConfigChanged() {
         animationType = ConfigManager.getString(ExpandedCollapsePreferences.TYPE, "system")
         curve = ConfigManager.getString(ExpandedCollapsePreferences.CURVE, "balanced")
@@ -57,12 +57,22 @@ object ExpandedLivelyAnimationHook : BaseHook() {
         }.getOrNull() ?: return
         if (hooked.contains(delegate)) return
         try {
-            val executor = sequenceOf("ui", "p110ui", "p120ui").mapNotNull {
+            val state = Class.forName("miuix.animation.controller.AnimState", false, loader)
+            val executor = sequenceOf("ui", "p110ui", "p120ui", "p130ui", "p140ui").mapNotNull {
                 runCatching { Class.forName(
                     "miui.systemui.dynamicisland.anim.$it.animator.IslandTransitionExecutor", false, loader,
                 ) }.getOrNull()
-            }.firstOrNull() ?: return
-            val state = Class.forName("miuix.animation.controller.AnimState", false, loader)
+            }.firstOrNull() ?: delegate.declaredFields
+                .asSequence()
+                .map { it.type }
+                .distinct()
+                .firstOrNull { fieldType ->
+                    runCatching {
+                        fieldType.declaredMethods.any {
+                            it.name == "execute" && it.parameterCount == 10 && it.parameterTypes[0] == state
+                        }
+                    }.getOrDefault(false)
+                } ?: return
             val cfgClass = Class.forName("miuix.animation.base.AnimConfig", false, loader)
             val property = Class.forName("miuix.animation.property.FloatProperty", false, loader)
             val ease = Class.forName("miuix.animation.utils.EaseManager", false, loader)
@@ -132,31 +142,62 @@ object ExpandedLivelyAnimationHook : BaseHook() {
                     val config = args[1]?.let { configCopy.newInstance(it) }
                         ?: cfgClass.getConstructor().newInstance()
                     // One response for both content and outline prevents split rebounds.
-                    val response = when (active.curve) {
-                        "snappy" -> .40f
-                        "gentle" -> .48f
-                        else -> .44f
+                    val response = if (active.iosStyle) {
+                        val base = when (active.curve) {
+                            "snappy" -> .34f
+                            "gentle" -> .42f
+                            else -> .38f
+                        }
+                        // iOS Dynamic Island collapses crisply faster than it expands.
+                        if (active.expanding) base else (base - .04f).coerceAtLeast(.28f)
+                    } else {
+                        val base = when (active.curve) {
+                            "snappy" -> .40f
+                            "gentle" -> .48f
+                            else -> .44f
+                        }
+                        base + if (active.expanding) 0f else .04f
                     }
-                    val baseDamping = when (active.curve) {
-                        "snappy" -> .70f
-                        "gentle" -> .74f
-                        else -> .72f
+                    val baseDamping = if (active.iosStyle) {
+                        // Subtle elastic overshoot on expand, tighter controlled settle rebound on collapse.
+                        val expandDamping = when (active.curve) {
+                            "snappy" -> .76f
+                            "gentle" -> .82f
+                            else -> .78f
+                        }
+                        if (active.expanding) expandDamping else (expandDamping + .04f).coerceAtMost(.92f)
+                    } else {
+                        when (active.curve) {
+                            "snappy" -> .70f
+                            "gentle" -> .74f
+                            else -> .72f
+                        }
                     }
+                    val momentumScale = if (active.iosStyle) .12f else .20f
                     // Only Y velocity strengthens the vertical rebound. Horizontal
                     // endpoint overshoot belongs to the parabolic flight, not width morphs.
-                    fun spring(bounce: Boolean) = getStyle.invoke(null, -2,
-                        floatArrayOf(if (bounce) baseDamping - .20f * active.momentum else 1f,
-                            response + if (active.expanding) 0f else .04f))
+                    fun spring(bounce: Boolean): Any = getStyle.invoke(
+                        null,
+                        -2,
+                        floatArrayOf(
+                            if (bounce) (baseDamping - momentumScale * active.momentum).coerceAtLeast(.58f) else 1f,
+                            response,
+                        ),
+                    )
                     val sharedSpring = spring(active.bounce)
-                        springProperties.forEach {
-                            special.invoke(config, it, sharedSpring, floatArrayOf())
+                    springProperties.forEach {
+                        special.invoke(config, it, sharedSpring, floatArrayOf())
                     }
                     // X returns monotonically; X endpoint overshoot is flight-owned.
                     containerX?.let { special.invoke(config, it, spring(false), floatArrayOf()) }
                     // Fade timing is independent of either rebound switch.
-                    val fadeResponse = .30f
+                    val fadeResponse = if (active.iosStyle) .24f else .30f
                     val fade = getStyle.invoke(null, -2, floatArrayOf(1f, fadeResponse))
-                    val fadeDelay = if (active.expanding) 45L else 85L
+                    val fadeDelay = if (active.iosStyle) {
+                        if (active.expanding) 30L else 55L
+                    } else {
+                        if (active.expanding) 45L else 85L
+                    }
                     fadeProperties.forEach {
                         delayedSpecial.invoke(config, it, fade,
                             fadeDelay,
@@ -172,7 +213,7 @@ object ExpandedLivelyAnimationHook : BaseHook() {
                     // Phone notification morphs only. App launch/miniwindows retain their own
                     // fake-view window animation and do not enter these four source methods.
                     val type = animationType
-                    if (type != "lively" || view == null ||
+                    if (!ExpandedCollapsePreferences.isCustomType(type) || view == null ||
                         runCatching { view.resources.configuration.smallestScreenWidthDp >= 600 }
                             .getOrDefault(true)
                     ) return@intercept chain.proceed()
@@ -180,8 +221,14 @@ object ExpandedLivelyAnimationHook : BaseHook() {
                     val speed = runCatching { ExpandedParabolicAnimationHook.takeVerticalTransitionSpeed(view) }
                         .getOrDefault(0f)
                     val momentum = tanh(abs(speed) / 1800f)
-                    transition.set(Transition(names.getValue(method.name), rebound, curve, keepContentSize,
-                        momentum))
+                    transition.set(Transition(
+                        expanding = names.getValue(method.name),
+                        bounce = rebound,
+                        curve = curve,
+                        keepContentSize = keepContentSize,
+                        momentum = momentum,
+                        iosStyle = type == ExpandedCollapsePreferences.TYPE_IOS,
+                    ))
                     try {
                         chain.proceed()
                     } finally {

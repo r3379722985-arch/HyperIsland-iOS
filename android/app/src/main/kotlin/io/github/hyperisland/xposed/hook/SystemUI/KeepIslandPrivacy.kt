@@ -206,7 +206,7 @@ internal class KeepIslandPrivacy(
             }
         }
         privacyPhaseRunnable = runnable
-        mainHandler.postDelayed(runnable, PRIVACY_TAKEOVER_MS)
+        mainHandler.postDelayed(runnable, privacyOptions.takeoverDurationMs)
     }
 
     private fun cancelPrivacyPhase() {

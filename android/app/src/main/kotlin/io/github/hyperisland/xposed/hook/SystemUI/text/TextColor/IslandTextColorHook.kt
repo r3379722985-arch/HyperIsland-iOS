@@ -11,6 +11,7 @@ import io.github.libxposed.api.XposedModuleInterface.PackageLoadedParam
 import java.util.Collections
 import java.util.WeakHashMap
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * 超级岛默认文本颜色。颜色计算复用 [TextColorPolicy]：只反转近似灰度的文本，
@@ -27,6 +28,16 @@ object IslandTextColorHook : BaseHook() {
     )
 
     @Volatile private var isRegionDark = true
+
+    private val regionDarkListeners = CopyOnWriteArrayList<(Boolean) -> Unit>()
+
+    internal fun isCurrentRegionDark(): Boolean = isRegionDark
+
+    internal fun addRegionDarkListener(listener: (Boolean) -> Unit) {
+        if (!regionDarkListeners.contains(listener)) {
+            regionDarkListeners.add(listener)
+        }
+    }
 
     private val rawStatusBarTintListener: (Int) -> Unit = {
         if (currentMode() == TextColorPolicy.MODE_FOLLOW_STATUS_BAR) applyTextColorToTrackedViews()
@@ -117,7 +128,12 @@ object IslandTextColorHook : BaseHook() {
                         val nextIsRegionDark = !useDarkText
                         val changed = isRegionDark != nextIsRegionDark
                         isRegionDark = nextIsRegionDark
-                        if (changed) applyTextColorToTrackedViews()
+                        if (changed) {
+                            applyTextColorToTrackedViews()
+                            regionDarkListeners.forEach { listener ->
+                                runCatching { listener(nextIsRegionDark) }
+                            }
+                        }
                     }
                     chain.proceed()
                 }

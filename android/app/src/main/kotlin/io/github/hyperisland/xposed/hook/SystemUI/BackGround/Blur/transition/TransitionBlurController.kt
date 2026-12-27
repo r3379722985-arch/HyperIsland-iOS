@@ -36,8 +36,11 @@ internal class TransitionBlurController(
     ): Boolean {
         val type = typeFromName(typeName) ?: return false
         val material = configStore.materialFor(type)
-        if (!material.isCustom || !view.isAttachedToWindow) {
+        if (!material.isCustom) {
             release(view)
+            return false
+        }
+        if (!view.isAttachedToWindow) {
             return false
         }
         if (material.type == MaterialType.SOFT) {
@@ -71,6 +74,7 @@ internal class TransitionBlurController(
             }
             val active = transition
             nativeBlurRenderer.update(view, active.owned, config, view)
+            active.owned.drawable.alpha = 255
             if (view.background !== active.owned.drawable) {
                 view.background = active.owned.drawable
             }

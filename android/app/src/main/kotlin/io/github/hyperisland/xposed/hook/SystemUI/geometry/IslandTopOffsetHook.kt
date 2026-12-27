@@ -10,6 +10,7 @@ import io.github.hyperisland.xposed.hook.BaseHook
 import io.github.hyperisland.xposed.utils.HookUtils
 import io.github.libxposed.api.XposedModule
 import io.github.libxposed.api.XposedModuleInterface.PackageLoadedParam
+import java.lang.reflect.Method
 import java.util.Collections
 import java.util.WeakHashMap
 
@@ -37,6 +38,7 @@ object IslandTopOffsetHook : BaseHook() {
     @Volatile private var hookedContentView = false
 
     private val activeViews = Collections.synchronizedMap(WeakHashMap<Any, Float>())
+    private val fakeViewMethodCache = Collections.synchronizedMap(WeakHashMap<Class<*>, Method?>())
 
     override fun getTag() = TAG
 
@@ -52,6 +54,7 @@ object IslandTopOffsetHook : BaseHook() {
     override fun onInit(module: XposedModule, param: PackageLoadedParam) {
         if (param.packageName != "com.android.systemui") return
         loadConfig()
+        hookContentView(module, param.defaultClassLoader)
         HookUtils.hookDynamicClassLoaders(module, ClassLoader.getSystemClassLoader()) { classLoader ->
             hookContentView(module, classLoader)
         }
@@ -82,24 +85,48 @@ object IslandTopOffsetHook : BaseHook() {
     private fun applyCutoutY(view: Any, originalCutoutY: Float) {
         try {
             val adjustedCutoutY = originalCutoutY + topOffsetPx(view)
-            setFloatField(view, "cutoutY", adjustedCutoutY)
-
-            val pendingCutoutYField = findField(view.javaClass, "pendingCutoutY")
-            pendingCutoutYField?.let { field ->
-                field.isAccessible = true
-                if (field.get(view) != null) {
-                    field.set(view, adjustedCutoutY)
-                }
-            }
-
-            view.javaClass.declaredMethods.firstOrNull { method ->
-                method.name == "calculateBigIslandY" && method.parameterTypes.isEmpty()
-            }?.let { method ->
-                method.isAccessible = true
-                method.invoke(view)
+            applyCutoutYToTarget(view, adjustedCutoutY)
+            val fakeViewMethod = resolveFakeViewMethod(view.javaClass)
+            val fakeView = runCatching {
+                fakeViewMethod?.invoke(view)
+            }.getOrNull()
+            if (fakeView != null && fakeView !== view) {
+                applyCutoutYToTarget(fakeView, adjustedCutoutY)
             }
         } catch (_: Exception) {
         }
+    }
+
+    private fun applyCutoutYToTarget(target: Any, adjustedCutoutY: Float) {
+        setFloatField(target, "cutoutY", adjustedCutoutY)
+
+        val pendingCutoutYField = findField(target.javaClass, "pendingCutoutY")
+        pendingCutoutYField?.let { field ->
+            field.isAccessible = true
+            if (field.get(target) != null) {
+                field.set(target, adjustedCutoutY)
+            }
+        }
+
+        var current: Class<*>? = target.javaClass
+        while (current != null) {
+            val method = current.declaredMethods.firstOrNull {
+                it.name == "calculateBigIslandY" && it.parameterTypes.isEmpty()
+            }
+            if (method != null) {
+                method.isAccessible = true
+                method.invoke(target)
+                break
+            }
+            current = current.superclass
+        }
+    }
+
+    private fun resolveFakeViewMethod(clazz: Class<*>): Method? = synchronized(fakeViewMethodCache) {
+        if (fakeViewMethodCache.containsKey(clazz)) return fakeViewMethodCache[clazz]
+        val method = runCatching { clazz.getMethod("getFakeView").apply { isAccessible = true } }.getOrNull()
+        fakeViewMethodCache[clazz] = method
+        method
     }
 
     private fun setFloatField(instance: Any, name: String, value: Float) {

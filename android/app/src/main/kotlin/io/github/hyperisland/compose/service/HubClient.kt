@@ -5,7 +5,6 @@ import io.github.hyperisland.compose.data.ConfigPreset
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
-import java.net.URLEncoder
 import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -105,29 +104,6 @@ internal object HubClient {
         body
     }
 
-    /**
-     * 拉取当前公告。
-     *
-     * 版本范围与系统版本的筛选全在服务端完成（见 Hub 的 `_lib/notice.js`），
-     * 这里不做任何本地判断：没有公告时服务端返回 `notice: null`，那是正常结果不是错误。
-     *
-     * [hyperOs] 传系统属性原文即可，取不到就传 "unknown" —— 服务端对未知版本一律放行，
-     * 所以在客户端"猜"一个版本号只会让筛选结果偏离预期。
-     */
-    suspend fun notice(appVersion: String, hyperOs: String): AppNotice? = withContext(Dispatchers.IO) {
-        val query = "/api/notice?app=" + encodeQuery(appVersion) + "&hyperos=" + encodeQuery(hyperOs)
-        val (code, body) = request("GET", query)
-        if (code !in 200..299) return@withContext null
-        val node = body.optJSONObject("notice") ?: return@withContext null
-        // optString 会把 JSON null 变成字符串 "null"，两个关键字段都必须先判空
-        if (node.isNull("hash") || node.isNull("content")) return@withContext null
-        val hash = node.optString("hash").trim()
-        val content = node.optString("content")
-        if (hash.isEmpty() || content.isBlank()) return@withContext null
-        AppNotice(hash = hash, content = content, hyperOs = node.optString("os").trim())
-    }
-
-    private fun encodeQuery(value: String): String = URLEncoder.encode(value, "UTF-8")
 
     private fun appendListPage(page: Int, into: MutableList<ConfigPreset>): Int {
         val (code, body) = request("GET", "/api/configs?page=$page")

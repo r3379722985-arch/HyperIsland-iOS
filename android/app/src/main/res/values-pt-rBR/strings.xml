@@ -165,12 +165,6 @@
     <string name="site_data_stale">Mostrando dados em cache, que podem não ser os mais recentes</string>
     <string name="site_data_updated_at">Dados atualizados em %1$s</string>
     <string name="retry">Tentar novamente</string>
-    <string name="donation_list">Lista de doações</string>
-    <string name="donation_list_entry_summary">Veja quem apoiou o projeto recentemente</string>
-    <string name="donation_list_thanks">Obrigado a todos que apoiam o HyperIsland</string>
-    <string name="donation_list_summary">%1$d doadores · total ¥%2$s</string>
-    <string name="donation_amount">¥%1$s</string>
-    <string name="donation_anonymous">Anônimo</string>
     <string name="changelog">Registro de alterações (Changelog)</string>
     <string name="channel_aod_customization">Personalização do conteúdo no AOD</string>
     <string name="channel_aod_expression">Expressão de texto no AOD</string>
@@ -471,7 +465,7 @@
     <string name="framework_details">%1$s %2$s (%3$d) API %4$d</string>
     <string name="fullscreen_rule">Em tela cheia</string>
     <string name="github">GitHub</string>
-    <string name="github_summary">1812z/HyperIsland</string>
+    <string name="github_summary">r3379722985-arch/HyperIsland-iOS</string>
     <string name="glass_customize">Personalizar efeito de vidro (Glass)</string>
     <string name="glass_dispersion">Força de dispersão</string>
     <string name="glass_edge_width">Largura da borda</string>
@@ -902,8 +896,6 @@
     <string name="smooth_island_warning_title">Continuar ativando?</string>
     <string name="smooth_island_warning_message">A Ilha Suave é incompatível com planos de fundo e materiais, e pode causar desalinhamento ou exibição incorreta da Ilha</string>
     <string name="software_version">Versão do software: %1$s</string>
-    <string name="support_development">Apoiar o desenvolvimento</string>
-    <string name="support_development_summary">Faça uma doação aos desenvolvedores para mostrar seu apoio</string>
     <string name="swipe_actions">Ações de deslize</string>
     <string name="system_not_supported">Sistema não suportado</string>
     <string name="system_not_supported_summary">O sistema atual não suporta a função de Ilha (versão do protocolo %1$d; é necessária a versão %2$d)</string>
@@ -1173,8 +1165,6 @@
     <string name="ha_subscription_name">Nome da assinatura</string><string name="ha_subscription_unnamed">Assinatura sem nome</string><string name="ha_trigger_entity">Entidade acionadora</string><string name="ha_trigger_attribute">Atributo acionador</string><string name="ha_display_entity">Entidade exibida</string><string name="ha_display_attribute">Atributo exibido</string><string name="ha_display_entity_default">Usar entidade acionadora</string><string name="ha_reference_hint">Placeholders entre entidades: {entity_id.attribute}</string><string name="ha_island_config">Ilha e notificação</string><string name="ha_focus_style">Estilo do foco</string><string name="ha_focus_style_notification">Notificação padrão (disponível agora)</string><string name="ha_display_mode">Lógica de exibição</string><string name="ha_display_once">Mostrar uma vez quando a condição for atendida</string><string name="ha_display_persistent">Manter enquanto a condição for atendida</string><string name="ha_state_rotation">Rotação de estado</string><string name="ha_rotation_interval">Intervalo da rotação</string><string name="ha_show_island_icon">Mostrar ícone da ilha</string><string name="device_panel">Painel do dispositivo</string><string name="ha_device_line_1">Linha de texto 1</string><string name="ha_device_line_2">Linha de texto 2</string><string name="ha_device_line_3">Linha de texto 3</string><string name="ha_device_metric_left">Entidade percentual esquerda</string><string name="ha_device_metric_right">Entidade percentual direita</string><string name="ha_device_icon">Ícone do dispositivo</string><string name="ha_device_icon_source">Origem do ícone</string><string name="ha_device_icon_custom_image">Imagem personalizada</string><string name="ha_device_icon_entity">Imagem da entidade</string><string name="ha_device_metric_count">Componentes de porcentagem inferiores</string><string name="ha_device_metric_count_one">1</string><string name="ha_device_metric_count_two">2</string><string name="ha_image_only">Apenas entidades com imagem (image/camera) podem ser selecionadas</string><string name="ha_percent_only">Apenas entidades com unidade de porcentagem podem ser selecionadas</string><string name="ha_island_icon_source">Ícone da ilha</string><string name="ha_island_icon_follow">Seguir entidade</string><string name="ha_island_icon_custom">Personalizado</string>
     <string name="ha_charging_power">Entidade de potência</string><string name="ha_charging_current">Entidade de corrente</string><string name="ha_charging_voltage">Entidade de tensão</string><string name="ha_data_sources">Fontes de dados</string><string name="ha_focus_content">Conteúdo da notificação em foco</string><string name="ha_focus_content_entity">Fonte de dados do conteúdo da notificação</string><string name="ha_focus_content_template">Conteúdo da notificação</string><string name="ha_focus_title_entity">Fonte de dados do título da notificação</string><string name="ha_focus_title_template">Título da notificação</string><string name="ha_island_carousel_interval">Intervalo de rotação da ilha</string><string name="ha_island_first_float">Expandir a ilha na primeira vez</string><string name="ha_island_first_float_summary">Expande a ilha na primeira exibição</string><string name="ha_island_left_content">Conteúdo esquerdo da ilha</string><string name="ha_island_left_entity">Fonte de dados esquerda da ilha</string><string name="ha_island_left_template">Modelo esquerdo da ilha</string><string name="ha_island_right_content">Conteúdo direito da ilha</string><string name="ha_island_right_entity">Fonte de dados direita da ilha</string><string name="ha_island_right_template">Modelo direito da ilha</string><string name="ha_placeholder_copied">Placeholder copiado</string><string name="ha_select_variable">Selecionar variável</string><string name="ha_select_variable_summary">Escolha a entidade e o atributo para copiar o placeholder</string><string name="ha_template_charging">Carregamento</string><string name="ha_template_custom">Personalizado</string><string name="ha_template_input_hint">Digite o conteúdo ou use {entity.attribute}</string><string name="ha_template_type">Tipo de modelo</string><string name="ha_display_keep">Sempre</string><string name="ha_display_custom">Personalizado</string><string name="ha_display_seconds_hint">Em segundos, 1 - %1$d</string>
 
-    <string name="notice_title">Aviso</string>
-    <string name="notice_confirm_countdown">Confirmar (%1$d)</string>
     <!-- 调试工具 -->
     <string name="debug_tools">Ferramentas de depuração</string>
     <string name="debug_tools_description">Apenas para depuração. Usuários comuns não devem ativar.</string>
@@ -1212,4 +1202,73 @@
     <string name="debug_burn_in_direction_up">cima</string>
     <string name="debug_burn_in_direction_right">direita</string>
     <string name="debug_burn_in_direction_down">baixo</string>
+    <string name="about_fork_title">Fork de código aberto</string>
+    <string name="about_fork_summary">Modificado a partir de 1812z/HyperIsland sob a licença GPL-3.0. Esta compilação usa uma assinatura diferente da versão oficial; desinstale a versão oficial antes (faça backup das configurações antes).</string>
+    <string name="env_check_api_title">Framework e prefs remotas</string>
+    <string name="env_check_api_disconnected">Serviço Xposed não conectado</string>
+    <string name="env_check_api_low">API %1$d (requer API %2$d+)</string>
+    <string name="env_check_remote_prefs_ok">API %1$d · Prefs remotas prontas</string>
+    <string name="env_check_remote_prefs_unavailable">API %1$d · Prefs remotas indisponíveis</string>
+    <string name="env_check_scope_title">Escopo</string>
+    <string name="env_check_scope_checked">Marcado</string>
+    <string name="env_check_scope_unchecked">Desmarcado</string>
+    <string name="env_check_scope_item">%1$s: %2$s</string>
+    <string name="env_check_scope_unknown">Ative o módulo no gerenciador Xposed primeiro</string>
+    <string name="env_check_focus_title">Lista branca de notificações de foco</string>
+    <string name="env_check_focus_all_ready">Desbloqueado (SystemUI e XMSF)</string>
+    <string name="env_check_focus_disabled">Desativado</string>
+    <string name="env_check_focus_need_xmsf_scope">Ativado; marque o XMSF no escopo para aplicar</string>
+    <string name="env_check_focus_systemui_only">Apenas SystemUI desbloqueado (autenticação XMSF desligada)</string>
+    <string name="env_check_loading">Verificando…</string>
+    <string name="expand_animation_ios">Mola iOS</string>
+    <string name="ext_screen_recorder_icon_ios">Ponto vermelho iOS</string>
+    <string name="preset_builtin_ios_section">Predefinições iOS integradas</string>
+    <string name="preset_builtin_author">Integrado</string>
+    <string name="preset_builtin_apply">Aplicar</string>
+    <string name="preset_builtin_ios_pure_black_title">iOS Preto Puro</string>
+    <string name="preset_builtin_ios_pure_black_summary">Cápsula OLED preta pura com desfoque gaussiano e animação de mola iOS</string>
+    <string name="preset_builtin_ios_liquid_glass_title">iOS Vidro Líquido</string>
+    <string name="preset_builtin_ios_liquid_glass_summary">Vidro suave translúcido com pouco desfoque, borda sutil e animação de mola iOS</string>
+    <string name="preset_applied_restart_title">Predefinição aplicada</string>
+    <string name="preset_applied_restart_message">%1$d itens aplicados. Reinicie a SystemUI para aplicar todas as alterações; autenticação de foco, ilha do gravador de tela e conversão da área de transferência também exigem reiniciar XMSF, Gravador de tela e Segurança.</string>
+    <string name="preset_applied_restart_now">Reiniciar SystemUI</string>
+    <string name="preset_applied_restart_later">Depois</string>
+    <string name="update_check_fork_notice">Esta é uma versão comunitária open-source estilo iOS com outra assinatura; atualizações oficiais não podem ser instaladas por cima.</string>
+    <!-- R5 Phase 2 (3.3.9-ios.1) -->
+    <string name="outline_style">Estilo do contorno</string>
+    <string name="outline_style_summary">Aplicar borda fina refinada às ilhas e notificações de foco</string>
+    <string name="outline_style_subtle_light">Luz suave</string>
+    <string name="outline_style_crisp_white">Branco nítido</string>
+    <string name="outline_style_tinted_dark">Escuro suave</string>
+    <string name="outline_width">Largura do contorno</string>
+    <string name="outline_opacity">Opacidade do contorno</string>
+    <string name="privacy_island_duration">Duração da exibição</string>
+    <string name="ext_status_bar_custom_section">Personalização da barra de status</string>
+    <string name="ext_status_bar_hide_all">Ocultar toda a barra de status</string>
+    <string name="ext_status_bar_hide_all_summary">Oculta todo o contêiner da barra de status e restaura ao desativar</string>
+    <string name="ext_status_bar_icon_scale">Tamanho dos ícones de status</string>
+    <string name="ext_status_bar_icon_offset_x">Posição horizontal dos ícones de status</string>
+    <string name="island_balance_auto_fill">Preenchimento automático do equilíbrio</string>
+    <string name="island_balance_auto_fill_summary">Preenche automaticamente espaços vazios ao remover uma ilha</string>
+    <string name="default_app_island_strategy">Estratégia padrão de apps na ilha</string>
+    <string name="default_app_island_strategy_summary">Define como apps fora da lista de permissões entram na ilha</string>
+    <string name="default_app_strategy_manual">Apenas lista de permissões (padrão)</string>
+    <string name="default_app_strategy_messaging">Mensagens e chamadas</string>
+    <string name="default_app_strategy_all">Todos os apps não contínuos</string>
+    <string name="pet_outer_glow">Brilho externo na notificação de foco</string>
+    <string name="pet_outer_glow_summary">Adicionar brilho externo à ilha separada do pet e notificação de foco</string>
+    <string name="hotspot_island">Ilha de Ponto de Acesso</string>
+    <string name="ext_hotspot_summary">Status, dispositivos e tráfego (%1$s)</string>
+    <string name="ext_hotspot_enable">Ativar Ilha de Ponto de Acesso</string>
+    <string name="ext_hotspot_enable_summary">Mostrar dispositivos conectados, velocidade ou tráfego quando o roteador estiver ativo</string>
+    <string name="ext_hotspot_show_when_empty">Mostrar sem dispositivos conectados</string>
+    <string name="ext_hotspot_show_when_empty_summary">Manter a ilha visível mesmo com 0 dispositivos conectados</string>
+    <string name="ext_hotspot_left_mode">Conteúdo à esquerda</string>
+    <string name="ext_hotspot_right_mode">Conteúdo à direita</string>
+    <string name="ext_hotspot_mode_clients">Dispositivos conectados</string>
+    <string name="ext_hotspot_mode_speed">Velocidade atual</string>
+    <string name="ext_hotspot_mode_traffic">Tráfego da sessão</string>
+    <string name="ext_hotspot_icon_color">Cor do ícone do ponto de acesso</string>
+    <string name="duo_island_mode">Modo Ilha Duo</string>
+    <string name="duo_island_mode_summary">Hora à esquerda e anel de bateria com contraste adaptado à direita (vermelho abaixo de 10%)</string>
 </resources>

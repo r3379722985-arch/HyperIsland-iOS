@@ -3,6 +3,7 @@ package io.github.hyperisland.xposed.hook.SystemUI.lockscreen
 import io.github.hyperisland.xposed.diagnostics.profiledHook
 
 import android.view.View
+import io.github.hyperisland.xposed.ConfigManager
 import io.github.hyperisland.xposed.hook.BaseHook
 import io.github.libxposed.api.XposedModule
 import io.github.libxposed.api.XposedModuleInterface.PackageLoadedParam
@@ -15,17 +16,24 @@ import java.lang.reflect.Field
 object LockscreenFaceUnlockUiHook : BaseHook() {
 
     private const val TAG = "HyperIsland[LockscreenFaceUi]"
+    private const val PREF_ENABLED = "pref_hide_lockscreen_face_unlock_icon"
     private const val TARGET_CLASS =
         "com.miui.keyguard.biometrics.faceunlock.MiuiKeyguardFaceUnlockView"
     private const val LOCKSCREEN_VIEW_FIELD = "mIsKeyguardFaceUnlockView"
 
     @Volatile private var hooked = false
+    @Volatile private var enabled = false
     @Volatile private var lockscreenViewField: Field? = null
 
     override fun getTag() = TAG
 
     override fun onInit(module: XposedModule, param: PackageLoadedParam) {
         if (param.packageName != "com.android.systemui" || hooked) return
+        enabled = ConfigManager.getBoolean(PREF_ENABLED, false)
+        ConfigManager.addChangeListener(PREF_ENABLED) {
+            enabled = ConfigManager.getBoolean(PREF_ENABLED, false)
+        }
+        enabled = ConfigManager.getBoolean(PREF_ENABLED, false)
 
         val viewClass = runCatching {
             param.defaultClassLoader.loadClass(TARGET_CLASS)
@@ -43,6 +51,7 @@ object LockscreenFaceUnlockUiHook : BaseHook() {
 
         visibilityMethod.isAccessible = true
         module.profiledHook("LockscreenFaceUnlockUiHook", visibilityMethod).intercept { chain ->
+            if (!enabled) return@intercept chain.proceed()
             val requestedVisibility = chain.args[0] as? Int
             val result = chain.proceed()
             if (
@@ -63,7 +72,7 @@ object LockscreenFaceUnlockUiHook : BaseHook() {
             markMethod.isAccessible = true
             module.profiledHook("LockscreenFaceUnlockUiHook", markMethod).intercept { chain ->
                 val result = chain.proceed()
-                if (chain.args[0] == true) {
+                if (enabled && chain.args[0] == true) {
                     (chain.thisObject as? View)?.visibility = View.GONE
                 }
                 result

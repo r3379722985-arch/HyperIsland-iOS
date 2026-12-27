@@ -36,6 +36,10 @@ import androidx.compose.ui.unit.dp
 import io.github.hyperisland.R
 import io.github.hyperisland.compose.component.AppActionTextButton
 import io.github.hyperisland.compose.component.AppCard
+import io.github.hyperisland.compose.component.ColorPaletteDialog
+import io.github.hyperisland.compose.component.SettingsAction
+import io.github.hyperisland.compose.component.parseHexColor
+import io.github.hyperisland.compose.component.toArgbHex
 import io.github.hyperisland.compose.component.AppTextField
 import io.github.hyperisland.compose.component.DetailPage
 import io.github.hyperisland.compose.component.FixedIslandWidthPreference
@@ -70,6 +74,7 @@ import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Next
 import top.yukonga.miuix.kmp.icon.symbol.More
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
@@ -609,6 +614,47 @@ internal fun CatDenPage(
                                     },
                                 )
                             }
+                        }
+                        val petOuterGlow = rememberBooleanPreference(prefs, CatDenSettings.OUTER_GLOW, false)
+                        val petOuterGlowColor = rememberStringPreference(prefs, CatDenSettings.OUTER_GLOW_COLOR, "")
+                        var showPetGlowColorDialog by remember { mutableStateOf(false) }
+                        if (separate) {
+                            PreferenceSwitch(
+                                title = stringResource(R.string.pet_outer_glow),
+                                summary = stringResource(R.string.pet_outer_glow_summary),
+                                icon = null,
+                                checked = petOuterGlow.value,
+                                enabled = show.value,
+                            ) {
+                                petOuterGlow.value = it
+                                prefs.putBoolean(CatDenSettings.OUTER_GLOW, it)
+                                PetIslandNotification.refresh(context)
+                            }
+                            if (petOuterGlow.value) {
+                                SettingsAction(
+                                    title = stringResource(R.string.out_effect_color),
+                                    summary = petOuterGlowColor.value.ifBlank { stringResource(R.string.default_option) },
+                                    endIcon = MiuixIcons.Symbol.Next.imageVector,
+                                ) { showPetGlowColorDialog = true }
+                            }
+                        }
+                        ColorPaletteDialog(
+                            show = showPetGlowColorDialog,
+                            title = stringResource(R.string.out_effect_color),
+                            initialColor = parseHexColor(petOuterGlowColor.value, androidx.compose.ui.graphics.Color(0xFF0096FF)),
+                            onDismiss = { showPetGlowColorDialog = false },
+                            onDelete = {
+                                petOuterGlowColor.value = ""
+                                prefs.remove(CatDenSettings.OUTER_GLOW_COLOR)
+                                showPetGlowColorDialog = false
+                                PetIslandNotification.refresh(context)
+                            },
+                        ) { color ->
+                            val hex = color.toArgbHex()
+                            petOuterGlowColor.value = hex
+                            prefs.putString(CatDenSettings.OUTER_GLOW_COLOR, hex)
+                            showPetGlowColorDialog = false
+                            PetIslandNotification.refresh(context)
                         }
                         PreferenceSwitch(
                             title = stringResource(R.string.cat_den_quiet),

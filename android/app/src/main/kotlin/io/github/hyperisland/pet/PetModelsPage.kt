@@ -75,6 +75,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private enum class PetImportPicker { Zip, Folder }
+private val PET_CATALOG_ID_REGEX = Regex("^[a-z0-9][a-z0-9._-]{0,63}--[a-z0-9][a-z0-9._-]{0,63}$")
 
 @Composable
 internal fun PetModelsPage(prefs: FlutterPrefsRepository, onBack: () -> Unit) {
@@ -218,9 +219,14 @@ internal fun PetModelsPage(prefs: FlutterPrefsRepository, onBack: () -> Unit) {
                         enabled = !working && catalogInput.isNotBlank(),
                         colors = ButtonDefaults.textButtonColorsPrimary(),
                         onClick = {
-                            val input = catalogInput
-                            runAction(R.string.pet_model_catalog_invalid, inSheet = true, onSuccess = { showImport = false }) {
-                                store.importFromCatalog(input)
+                            val normalized = catalogInput.trim().lowercase()
+                            catalogInput = normalized
+                            if (!PET_CATALOG_ID_REGEX.matches(normalized)) {
+                                sheetError = R.string.pet_model_invalid_id
+                            } else {
+                                runAction(R.string.pet_model_catalog_invalid, inSheet = true, onSuccess = { showImport = false }) {
+                                    store.importFromCatalog(normalized)
+                                }
                             }
                         },
                     )

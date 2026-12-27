@@ -2,6 +2,7 @@ package io.github.hyperisland.xposed.hook.SystemUI.extensions
 
 import io.github.hyperisland.xposed.diagnostics.profiledHook
 
+import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -66,7 +67,16 @@ object BluetoothIslandHook : BaseHook() {
         } catch (e: Throwable) {
             logError(module, "hook failed: ${e.message}")
         }
+        // 运行中延迟开启时 Application.onCreate 已执行完毕，直接补注册接收器（registerReceiver 内有防重）。
+        currentApplication()?.let { registerReceiver(it, module) }
     }
+
+    @SuppressLint("PrivateApi")
+    private fun currentApplication(): android.app.Application? = runCatching {
+        Class.forName("android.app.ActivityThread")
+            .getMethod("currentApplication")
+            .invoke(null) as? android.app.Application
+    }.getOrNull()
 
     private fun registerReceiver(context: Context, module: XposedModule) {
         moduleRef = module

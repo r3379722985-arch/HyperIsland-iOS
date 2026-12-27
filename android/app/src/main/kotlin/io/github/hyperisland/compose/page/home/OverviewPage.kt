@@ -51,7 +51,6 @@ import io.github.hyperisland.compose.component.AppDialog
 import io.github.hyperisland.compose.component.CollapsingPage
 import io.github.hyperisland.compose.component.RestartScopeDialog
 import io.github.hyperisland.compose.component.SettingsAction
-import io.github.hyperisland.compose.component.SettingsActionWithArrow
 import io.github.hyperisland.compose.data.FlutterPrefsRepository
 import io.github.hyperisland.compose.service.HomeSystemInfo
 import io.github.hyperisland.compose.service.SystemInfoProvider
@@ -76,11 +75,13 @@ import top.yukonga.miuix.kmp.utils.PressFeedbackType
 internal data class ModuleState(
     val active: Boolean,
     val serviceConnected: Boolean = false,
+    val remotePrefsAvailable: Boolean = false,
     val framework: String = "",
     val frameworkVersion: String = "",
     val frameworkVersionCode: Int = 0,
     val apiVersion: Int = 0,
     val hasSystemUiScope: Boolean = false,
+    val scopePackages: Set<String> = emptySet(),
 )
 
 @Stable
@@ -93,6 +94,10 @@ internal class HomeOverviewState(private val prefs: FlutterPrefsRepository) {
         private set
     var toastEnabledAppCount by mutableStateOf(prefs.toastEnabledAppCount())
         private set
+    var unlockAllFocusEnabled by mutableStateOf(prefs.getBoolean("pref_unlock_all_focus", false))
+        private set
+    var unlockFocusAuthEnabled by mutableStateOf(prefs.getBoolean("pref_unlock_focus_auth", false))
+        private set
 
     private val refreshMutex = Mutex()
 
@@ -100,6 +105,12 @@ internal class HomeOverviewState(private val prefs: FlutterPrefsRepository) {
         if (key == "pref_generic_whitelist") enabledAppCount = prefs.enabledAppCount()
         if (key.startsWith("pref_app_config_")) {
             toastEnabledAppCount = prefs.toastEnabledAppCount()
+        }
+        if (key == "pref_unlock_all_focus") {
+            unlockAllFocusEnabled = prefs.getBoolean("pref_unlock_all_focus", false)
+        }
+        if (key == "pref_unlock_focus_auth") {
+            unlockFocusAuthEnabled = prefs.getBoolean("pref_unlock_focus_auth", false)
         }
     }
 
@@ -115,14 +126,17 @@ internal class HomeOverviewState(private val prefs: FlutterPrefsRepository) {
                 ?.filterIsInstance<String>()
                 .orEmpty()
             val hasSystemUiScope = SYSTEM_UI_PACKAGE in scopePackages
+            val remotePrefsAvailable = frameworkInfo["remotePrefsAvailable"] as? Boolean ?: false
             info to ModuleState(
                 active = apiVersion >= MIN_SUPPORTED_API && hasSystemUiScope,
                 serviceConnected = true,
+                remotePrefsAvailable = remotePrefsAvailable,
                 framework = frameworkInfo["frameworkName"]?.toString().orEmpty(),
                 frameworkVersion = frameworkInfo["frameworkVersion"]?.toString().orEmpty(),
                 frameworkVersionCode = (frameworkInfo["frameworkVersionCode"] as? Number)?.toInt() ?: 0,
                 apiVersion = apiVersion,
                 hasSystemUiScope = hasSystemUiScope,
+                scopePackages = scopePackages.toSet(),
             )
         }
         systemInfo = refreshed.first
@@ -146,7 +160,6 @@ internal fun OverviewPage(
     isActive: Boolean,
     onOpenApps: () -> Unit,
     onOpenToastApps: () -> Unit,
-    onOpenDonors: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -183,20 +196,14 @@ internal fun OverviewPage(
         }
         item { InfoCard(state.systemInfo, state.status) }
         item {
+            EnvironmentCheckCard(
+                status = state.status,
+                unlockAllFocusEnabled = state.unlockAllFocusEnabled,
+                unlockFocusAuthEnabled = state.unlockFocusAuthEnabled,
+            )
+        }
+        item {
             AppCard {
-                SettingsAction(
-                    title = stringResource(R.string.support_development),
-                    summary = stringResource(R.string.support_development_summary),
-                    endIcon = MiuixIcons.Symbol.Link.imageVector,
-                    endIconSize = 26.dp,
-                    onClick = { context.openUrl(DONATION_URL) },
-                )
-                // 捐赠名单走站内原生列表（数据来自站点 JSON），不再跳网页
-                SettingsActionWithArrow(
-                    title = stringResource(R.string.donation_list),
-                    summary = stringResource(R.string.donation_list_entry_summary),
-                    onClick = onOpenDonors,
-                )
                 SettingsAction(
                     title = stringResource(R.string.documentation),
                     summary = stringResource(R.string.documentation_summary),
@@ -504,6 +511,71 @@ private fun InfoCard(info: HomeSystemInfo?, status: ModuleState?) {
 }
 
 @Composable
+private fun EnvironmentCheckCard(
+    status: ModuleState?,
+    unlockAllFocusEnabled: Boolean,
+    unlockFocusAuthEnabled: Boolean,
+) {
+    val apiStatus = when {
+        status == null -> stringResource(R.string.env_check_loading)
+        !status.serviceConnected -> stringResource(R.string.env_check_api_disconnected)
+        status.apiVersion < MIN_SUPPORTED_API ->
+            stringResource(R.string.env_check_api_low, status.apiVersion, MIN_SUPPORTED_API)
+        !status.remotePrefsAvailable ->
+            stringResource(R.string.env_check_remote_prefs_unavailable, status.apiVersion)
+        else -> stringResource(R.string.env_check_remote_prefs_ok, status.apiVersion)
+    }
+
+    val scopeStatus = when {
+        status == null -> stringResource(R.string.env_check_loading)
+        !status.serviceConnected -> stringResource(R.string.env_check_scope_unknown)
+        else -> {
+            val checked = stringResource(R.string.env_check_scope_checked)
+            val unchecked = stringResource(R.string.env_check_scope_unchecked)
+            listOf(
+                stringResource(
+                    R.string.env_check_scope_item,
+                    stringResource(R.string.system_ui),
+                    if (status.hasSystemUiScope) checked else unchecked,
+                ),
+                stringResource(
+                    R.string.env_check_scope_item,
+                    stringResource(R.string.xmsf),
+                    if (XMSF_PACKAGE in status.scopePackages) checked else unchecked,
+                ),
+                stringResource(
+                    R.string.env_check_scope_item,
+                    stringResource(R.string.screen_recorder),
+                    if (SCREEN_RECORDER_PACKAGE in status.scopePackages) checked else unchecked,
+                ),
+            ).joinToString(" · ")
+        }
+    }
+
+    val hasXmsfScope = status?.scopePackages?.contains(XMSF_PACKAGE) == true
+    val focusStatus = when {
+        status == null -> stringResource(R.string.env_check_loading)
+        !status.serviceConnected -> stringResource(R.string.env_check_scope_unknown)
+        unlockAllFocusEnabled && unlockFocusAuthEnabled && hasXmsfScope ->
+            stringResource(R.string.env_check_focus_all_ready)
+        unlockAllFocusEnabled && unlockFocusAuthEnabled ->
+            stringResource(R.string.env_check_focus_need_xmsf_scope)
+        unlockAllFocusEnabled ->
+            stringResource(R.string.env_check_focus_systemui_only)
+        else ->
+            stringResource(R.string.env_check_focus_disabled)
+    }
+
+    AppCard {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            InfoText(stringResource(R.string.env_check_api_title), apiStatus)
+            InfoText(stringResource(R.string.env_check_scope_title), scopeStatus)
+            InfoText(stringResource(R.string.env_check_focus_title), focusStatus, 0.dp)
+        }
+    }
+}
+
+@Composable
 private fun InfoText(title: String, content: String, bottomPadding: androidx.compose.ui.unit.Dp = 24.dp) {
     Text(
         text = title,
@@ -606,10 +678,11 @@ private fun CustomTestDialog(
 }
 
 private const val SYSTEM_UI_PACKAGE = "com.android.systemui"
+private const val XMSF_PACKAGE = "com.xiaomi.xmsf"
+private const val SCREEN_RECORDER_PACKAGE = "com.miui.screenrecorder"
 private val DialogContentPadding = 24.dp
 private val SwitchRowMargin = PaddingValues(horizontal = DialogContentPadding, vertical = 14.dp)
 
-private const val DONATION_URL = "https://hyperisland.1812z.top/donors.html"
 private const val DOCUMENTATION_URL = "https://hyperisland.1812z.top/"
 private const val RESOURCES_URL = "https://hyperisland.1812z.top/downloads.html"
 private const val MIN_SUPPORTED_API = 101

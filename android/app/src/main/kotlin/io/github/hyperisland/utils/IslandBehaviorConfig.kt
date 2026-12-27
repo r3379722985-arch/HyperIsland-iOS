@@ -10,6 +10,8 @@ internal object IslandBehaviorConfig {
     const val INDICATOR_ANGLE_KEY = "pref_island_indicator_angle"
     /** 指示器描边宽度，单位 dp。 */
     const val INDICATOR_WIDTH_KEY = "pref_island_indicator_width"
+    /** 三岛模式左右平衡自动补位开关（去除空占位对称留白）。 */
+    const val BALANCE_AUTO_FILL_KEY = "pref_island_balance_auto_fill"
     const val DEFAULT = "default"
     const val SINGLE = "single"
     const val THREE = "three"

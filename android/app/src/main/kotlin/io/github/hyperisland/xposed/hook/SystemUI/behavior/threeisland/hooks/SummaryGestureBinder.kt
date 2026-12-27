@@ -41,7 +41,10 @@ internal object SummaryGestureBinder {
         ) { param ->
             val session = runtime.sessionForSwipe(param.thisObject) ?: return@before
             runtime.boundary.core(session, IslandFeature.TOUCH, "rollback one summary swipe") {
-                if (runtime.gestures.resetSwipe(session)) param.result = null
+                if (runtime.gestures.resetSwipe(session)) {
+                    param.result = null
+                    runtime.relayout.request(session)
+                }
             }
         }
     }

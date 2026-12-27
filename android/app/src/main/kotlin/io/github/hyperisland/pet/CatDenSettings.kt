@@ -11,6 +11,8 @@ internal object CatDenSettings {
     const val EXPANDABLE = "pref_cat_den_expandable"
     const val FIXED_WIDTH_ENABLED = "pref_cat_den_fixed_width_enabled"
     const val FIXED_WIDTH = "pref_cat_den_fixed_width"
+    const val OUTER_GLOW = "pref_cat_den_outer_glow"
+    const val OUTER_GLOW_COLOR = "pref_cat_den_outer_glow_color"
     const val KEEP = "keep"
     const val SEPARATE = "separate"
     const val SHOW_ON_ISLAND_DEFAULT = true

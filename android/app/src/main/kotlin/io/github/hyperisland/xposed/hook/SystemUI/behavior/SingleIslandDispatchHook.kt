@@ -23,6 +23,8 @@ import android.view.animation.Transformation
 import io.github.hyperisland.utils.IslandBehaviorConfig
 import io.github.hyperisland.xposed.ConfigManager
 import io.github.hyperisland.xposed.hook.BaseHook
+import io.github.hyperisland.xposed.hook.SystemUI.BackGround.Blur.IslandBlurRuntime
+import io.github.hyperisland.xposed.hook.SystemUI.BackGround.Blur.model.IslandType
 import io.github.hyperisland.xposed.hook.SystemUI.outline.IslandOutlineHook
 import io.github.hyperisland.xposed.utils.HookUtils
 import io.github.libxposed.api.XposedInterface.HookHandle
@@ -807,6 +809,8 @@ object SingleIslandDispatchHook : BaseHook() {
         private var drawableAlpha = 255
         private var originalAccessibility: Int? = null
         @Volatile var systemOutlineVisible = false
+        private var indicatorAppearedAt = 0L
+        private var wasQueueVisible = false
 
         fun updateAccessibility() {
             val view = owner.get() as? View ?: return
@@ -842,7 +846,18 @@ object SingleIslandDispatchHook : BaseHook() {
                     leftQueue = rightQueue
                     rightQueue = previous
                 }
-                if (!leftQueue && !rightQueue) return
+                if (!leftQueue && !rightQueue) {
+                    wasQueueVisible = false
+                    return
+                }
+                val now = SystemClock.uptimeMillis()
+                if (!wasQueueVisible) {
+                    wasQueueVisible = true
+                    indicatorAppearedAt = now
+                }
+                val appearProgress = ((now - indicatorAppearedAt) / 160f).coerceIn(0f, 1f)
+                val easedAppear = appearProgress * appearProgress * (3f - 2f * appearProgress)
+                if (appearProgress < 1f) bg.postInvalidateOnAnimation()
                 val left = (a.left.invoke(bg) as Number).toFloat()
                 val top = (a.top.invoke(bg) as Number).toFloat()
                 val right = (a.right.invoke(bg) as Number).toFloat()
@@ -861,15 +876,26 @@ object SingleIslandDispatchHook : BaseHook() {
                 val outset = (gap + paint.strokeWidth / 2f - (radius - height / 2f)).coerceAtLeast(0f)
                 val mode = indicatorColor
                 val islandOutlined = IslandOutlineHook.resolveOutlineVisibility(false, systemOutlineVisible)
+                val customMaterial = IslandBlurRuntime.configStore.materialFor(IslandType.BIG).isCustom
                 val gray = 0xFF2F2F2F.toInt()
-                // Reuse the background decision to color the entire arc; no separate border.
+                val glassLight = 0xD8FFFFFF.toInt()
+                val glassDark = 0xCC1E1E1E.toInt()
                 paint.color = when (mode) {
                     IslandBehaviorConfig.WHITE -> Color.WHITE
                     IslandBehaviorConfig.BLACK -> Color.BLACK
-                    IslandBehaviorConfig.INVERT_ISLAND -> if (islandOutlined) Color.BLACK else gray
-                    else -> if (islandOutlined) gray else Color.BLACK
+                    IslandBehaviorConfig.INVERT_ISLAND -> when {
+                        customMaterial -> if (islandOutlined) glassDark else glassLight
+                        islandOutlined -> Color.BLACK
+                        else -> gray
+                    }
+                    else -> when {
+                        customMaterial -> if (islandOutlined) glassLight else glassDark
+                        islandOutlined -> gray
+                        else -> Color.BLACK
+                    }
                 }
-                val alpha = drawableAlpha * content.alpha
+                val baseColorAlpha = Color.alpha(paint.color) / 255f
+                val alpha = drawableAlpha * content.alpha * easedAppear * baseColorAlpha
                 paint.alpha = alpha.roundToInt().coerceIn(0, 255)
                 if (leftQueue) {
                     val cx = left + height / 2f - outset

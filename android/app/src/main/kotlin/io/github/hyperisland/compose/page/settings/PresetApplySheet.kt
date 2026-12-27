@@ -55,6 +55,7 @@ import io.github.hyperisland.compose.component.AppCard
 import io.github.hyperisland.compose.component.AppBottomSheet
 import io.github.hyperisland.compose.component.ConfigSectionTree
 import io.github.hyperisland.compose.component.LocalAppModalIsTopmost
+import io.github.hyperisland.compose.data.BuiltInIosPresets
 import io.github.hyperisland.compose.data.ConfigPreset
 import io.github.hyperisland.compose.data.ConfigSection
 import io.github.hyperisland.compose.data.HUB_STATUS_PENDING
@@ -100,6 +101,7 @@ internal fun ApplyPresetBottomSheet(
     onSheetMessage: (String) -> Unit,
 ) {
     val context = LocalContext.current
+    val editableLocal = preset.local && !BuiltInIosPresets.isBuiltin(preset.id)
     val scope = rememberCoroutineScope()
 
     val needsDownload = HubClient.isHubId(preset.id) && preset.sections.isEmpty()
@@ -309,7 +311,7 @@ internal fun ApplyPresetBottomSheet(
         endAction = {
             if (view == PresetSheetView.Detail) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (preset.local) {
+                    if (editableLocal) {
                         AppModalIconButton(onClick = { showDeleteConfirm = true }) {
                             Icon(
                                 imageVector = MiuixIcons.Symbol.Delete.imageVector,
@@ -571,7 +573,7 @@ internal fun ApplyPresetBottomSheet(
                         null,
                     )
                     // 状态只表示审核结论，版本已经单独成行，这里不再重复拼括号。
-                    if (preset.local) {
+                    if (editableLocal) {
                         val statusText = if (preset.hubId.isBlank()) {
                             stringResource(R.string.preset_status_not_uploaded)
                         } else {
@@ -743,7 +745,7 @@ internal fun ApplyPresetBottomSheet(
                                     }
                                     // 「修改配置」：打开新建配置那套勾选界面，用当前配置的实时值
                                     // 整体覆盖这条预设包含的分节。只对本地预设开放。
-                                    if (preset.local) {
+                                    if (editableLocal) {
                                         AppActionButton(
                                             onClick = { onModifyRequest(effective) },
                                             modifier = Modifier.fillMaxWidth(),
@@ -765,7 +767,7 @@ internal fun ApplyPresetBottomSheet(
                                             ) {
                                                 Text(
                                                     stringResource(
-                                                        if (preset.local) R.string.preset_edit else R.string.preset_view,
+                                                        if (editableLocal) R.string.preset_edit else R.string.preset_view,
                                                     ),
                                                 )
                                             }
@@ -778,7 +780,7 @@ internal fun ApplyPresetBottomSheet(
                                             }
                                         }
                                     }
-                                    if (preset.local) {
+                                    if (editableLocal) {
                                         // 删除改为右上角图标；上传下移到原删除位置。
                                         // 已上传过的先弹窗确认，再走更新（服务端会重新打回待审）。
                                         Row(

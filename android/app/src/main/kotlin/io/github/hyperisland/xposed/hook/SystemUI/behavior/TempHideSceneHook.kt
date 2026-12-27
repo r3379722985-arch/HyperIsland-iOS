@@ -20,7 +20,10 @@ internal const val PREF_ALLOW_LOCKSCREEN_AUTO_EXPAND = "pref_temp_hide_allow_loc
  * Applies scene preferences at the island's hide decision. The plugin still receives the
  * real inputs for keyguard, shade, credential verification and status-bar icon visibility.
  */
-internal class TempHideSceneHook(controllerClass: Class<*>) {
+internal class TempHideSceneHook(
+    controllerClass: Class<*>,
+    private val isCustomizeHidingEnabled: () -> Boolean,
+) {
 
     private val getState = method(controllerClass, "getWindowState")
     private val stateClass = getState.returnType
@@ -68,89 +71,101 @@ internal class TempHideSceneHook(controllerClass: Class<*>) {
     private val windows = WeakHashMap<Any, Window>()
     private val nativeRead = ThreadLocal<Boolean>()
     @Volatile private var ready = false
+    @Volatile private var baseInstalled = false
+    @Volatile private var customizeInstalled = false
 
-    fun install(module: XposedModule, customizeHiding: Boolean): Int {
-        if (customizeHiding) {
-            require(flowClass.isInterface)
-            require(Scene.entries.all { it.type in hideTypes })
-        }
-        val hooks = mutableListOf<HookHandle>()
-        try {
-            hooks += module.profiledHook(OWNER, handleAction).intercept { chain ->
-                val bundle = chain.args.firstOrNull() as? Bundle
-                if (!ready || bundle == null || bundle.getString("action_key") !in sceneActions) {
-                    return@intercept chain.proceed()
-                }
-                val controller = chain.thisObject!!
-                val state = runCatching { getState.invoke(controller) }.getOrNull()
-                    ?: return@intercept chain.proceed()
-                val window = window(state)
-                window.update(bundle)
-                val result = chain.proceed()
-                if (customizeHiding) runCatching { scheduleRefresh(controller, state, window) }
-                result
-            }
-            if (!customizeHiding) {
-                hooks += installLockscreenAutoExpand(module)
-                ready = true
-                return hooks.size
-            }
-            runCatching { installNotificationAppearanceFilter(module) }
-                .onSuccess { hooks += it }
-                .onFailure { module.logError(OWNER, "notification appearance hook unavailable: ${it.message}") }
-            (controlCenterCallbacks + lockScreen).forEach { callback ->
-                hooks += module.profiledHook(OWNER, callback).intercept { chain ->
+    fun installBase(module: XposedModule): Int {
+        synchronized(this) {
+            if (baseInstalled) return 0
+            val hooks = mutableListOf<HookHandle>()
+            try {
+                hooks += module.profiledHook(OWNER, handleAction).intercept { chain ->
+                    val bundle = chain.args.firstOrNull() as? Bundle
+                    if (!ready || bundle == null || bundle.getString("action_key") !in sceneActions) {
+                        return@intercept chain.proceed()
+                    }
+                    val controller = chain.thisObject!!
+                    val state = runCatching { getState.invoke(controller) }.getOrNull()
+                        ?: return@intercept chain.proceed()
+                    val window = window(state)
+                    window.update(bundle)
                     val result = chain.proceed()
-                    if (ready) runCatching {
-                        val controller = chain.thisObject!!
-                        val state = getState.invoke(controller)!!
-                        scheduleRefresh(controller, state, window(state))
+                    if (customizeInstalled && isCustomizeHidingEnabled()) {
+                        runCatching { scheduleRefresh(controller, state, window) }
                     }
                     result
                 }
+                hooks += installLockscreenAutoExpand(module)
+                baseInstalled = true
+                ready = true
+            } catch (error: Throwable) {
+                hooks.asReversed().forEach { try { it.unhook() } catch (_: Throwable) {} }
+                throw error
             }
-            hooks += module.profiledHook(OWNER, getTempHidden).intercept { chain ->
-                val flow = chain.proceed() ?: return@intercept null
-                if (!ready || nativeRead.get() == true || TempHideOverride.isActive() ||
-                    Scene.entries.all(Scene::hides)
-                ) return@intercept flow
-                val state = chain.thisObject!!
-                runCatching { window(state).flowWithEffectiveValue(state, flow) }.getOrDefault(flow)
-            }
-            hooks += module.profiledHook(OWNER, isTempHidden).intercept { chain ->
-                if (!ready || TempHideOverride.isActive()) return@intercept chain.proceed()
-                // The per-island native exception for properties == 0 reads the native aggregate.
-                if (chain.args.firstOrNull() == 0) return@intercept withNativeRead { chain.proceed() }
-                val state = chain.thisObject!!
-                val hidden = effectiveDecision(state)?.hide
-                hidden ?: chain.proceed()
-            }
-            hooks += module.profiledHook(OWNER, dispatchHide).intercept { chain ->
-                val type = chain.args.getOrNull(1) as? Enum<*>
-                if (!ready || type?.name == "SHOW_ONCE_PROP_ISLAND") return@intercept chain.proceed()
-                val state = runCatching {
-                    getState.invoke(getViewController.invoke(chain.thisObject))!!
-                }.getOrNull() ?: return@intercept chain.proceed()
-                val window = window(state)
-                val decision = if (TempHideOverride.isActive()) null else effectiveDecision(state, window)
-                val original = chain.args[0] as Boolean
-                val hide = decision?.hide ?: original
-                if (decision != null) window.lastManagedScene = decision.scene
-                window.lastDispatched = hide
-                if (original == hide) chain.proceed()
-                else chain.proceed(arrayOf(hide, hideTypes.getValue(decision!!.scene.type)))
-            }
-            ready = true
-        } catch (error: Throwable) {
-            hooks.asReversed().forEach { runCatching { it.unhook() } }
-            throw error
+            return hooks.size
         }
-        return hooks.size
     }
 
-    fun installAutoExpandWithHiding(module: XposedModule): Int {
-        installLockscreenAutoExpand(module)
-        return 1
+    fun installCustomizeHiding(module: XposedModule): Int {
+        synchronized(this) {
+            if (customizeInstalled) return 0
+            require(flowClass.isInterface)
+            require(Scene.entries.all { it.type in hideTypes })
+            val hooks = mutableListOf<HookHandle>()
+            try {
+                runCatching { installNotificationAppearanceFilter(module) }
+                    .onSuccess { hooks += it }
+                    .onFailure { module.logError(OWNER, "notification appearance hook unavailable: ${it.message}") }
+                (controlCenterCallbacks + lockScreen).forEach { callback ->
+                    hooks += module.profiledHook(OWNER, callback).intercept { chain ->
+                        val result = chain.proceed()
+                        if (ready && isCustomizeHidingEnabled()) runCatching {
+                            val controller = chain.thisObject!!
+                            val state = getState.invoke(controller)!!
+                            scheduleRefresh(controller, state, window(state))
+                        }
+                        result
+                    }
+                }
+                hooks += module.profiledHook(OWNER, getTempHidden).intercept { chain ->
+                    val flow = chain.proceed() ?: return@intercept null
+                    if (!ready || !isCustomizeHidingEnabled() || nativeRead.get() == true || TempHideOverride.isActive() ||
+                        Scene.entries.all(Scene::hides)
+                    ) return@intercept flow
+                    val state = chain.thisObject!!
+                    runCatching { window(state).flowWithEffectiveValue(state, flow) }.getOrDefault(flow)
+                }
+                hooks += module.profiledHook(OWNER, isTempHidden).intercept { chain ->
+                    if (!ready || !isCustomizeHidingEnabled() || TempHideOverride.isActive()) return@intercept chain.proceed()
+                    // The per-island native exception for properties == 0 reads the native aggregate.
+                    if (chain.args.firstOrNull() == 0) return@intercept withNativeRead { chain.proceed() }
+                    val state = chain.thisObject!!
+                    val hidden = effectiveDecision(state)?.hide
+                    hidden ?: chain.proceed()
+                }
+                hooks += module.profiledHook(OWNER, dispatchHide).intercept { chain ->
+                    val type = chain.args.getOrNull(1) as? Enum<*>
+                    if (!ready || type?.name == "SHOW_ONCE_PROP_ISLAND") return@intercept chain.proceed()
+                    val state = runCatching {
+                        getState.invoke(getViewController.invoke(chain.thisObject))!!
+                    }.getOrNull() ?: return@intercept chain.proceed()
+                    val window = window(state)
+                    val decision = if (!isCustomizeHidingEnabled() || TempHideOverride.isActive()) null else effectiveDecision(state, window)
+                    val original = chain.args[0] as Boolean
+                    val hide = decision?.hide ?: original
+                    if (decision != null) window.lastManagedScene = decision.scene
+                    window.lastDispatched = hide
+                    if (original == hide) chain.proceed()
+                    else chain.proceed(arrayOf(hide, hideTypes.getValue(decision!!.scene.type)))
+                }
+                customizeInstalled = true
+                ready = true
+            } catch (error: Throwable) {
+                hooks.asReversed().forEach { try { it.unhook() } catch (_: Throwable) {} }
+                throw error
+            }
+            return hooks.size
+        }
     }
 
     private fun installNotificationAppearanceFilter(module: XposedModule): HookHandle {
@@ -159,7 +174,7 @@ internal class TempHideSceneHook(controllerClass: Class<*>) {
             if (!ready) return@intercept chain.proceed()
             val state = runCatching { getState.invoke(chain.thisObject) }.getOrNull()
                 ?: return@intercept chain.proceed()
-            val suppressAppearance = chain.args.firstOrNull() == true &&
+            val suppressAppearance = isCustomizeHidingEnabled() && chain.args.firstOrNull() == true &&
                 !Scene.NOTIFICATIONS.hides() && !TempHideOverride.isActive()
             window(state).notificationAppearanceSuppressed = suppressAppearance
             if (suppressAppearance) chain.proceed(arrayOf(false)) else chain.proceed()
@@ -199,7 +214,7 @@ internal class TempHideSceneHook(controllerClass: Class<*>) {
     }
 
     private fun effectiveDecision(state: Any, knownWindow: Window? = null): Decision? {
-        if (Scene.entries.all(Scene::hides)) return null
+        if (!isCustomizeHidingEnabled() || Scene.entries.all(Scene::hides)) return null
         return runCatching {
             val window = knownWindow ?: window(state)
             if (!interactive(state) || controlCenter(state) || controlCenterSwiped(state) ||

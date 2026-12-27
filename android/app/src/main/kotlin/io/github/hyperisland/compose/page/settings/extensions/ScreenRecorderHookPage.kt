@@ -104,6 +104,7 @@ internal fun ScreenRecorderHookPage(prefs: FlutterPrefsRepository, onBack: () ->
                     val values = listOf(
                         SCREEN_RECORDER_ICON_VOICE_RECORDER,
                         SCREEN_RECORDER_ICON_SCREEN_RECORDER,
+                        SCREEN_RECORDER_ICON_IOS,
                     )
                     PreferenceDropdown(
                         title = stringResource(R.string.icon_style),
@@ -112,6 +113,7 @@ internal fun ScreenRecorderHookPage(prefs: FlutterPrefsRepository, onBack: () ->
                         items = listOf(
                             stringResource(R.string.ext_screen_recorder_icon_voice_recorder),
                             stringResource(R.string.screen_recording),
+                            stringResource(R.string.ext_screen_recorder_icon_ios),
                         ),
                         selectedIndex = values.indexOf(screenRecorderIconStyle.value).coerceAtLeast(0),
                     ) { index ->

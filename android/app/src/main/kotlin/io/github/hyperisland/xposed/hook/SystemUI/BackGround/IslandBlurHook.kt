@@ -75,8 +75,13 @@ object IslandBlurHook : BaseHook() {
     private var tempHideRecoveryPending = false
 
     private val softCommits = IslandSoftCommitQueue(::materialForType, ::commitVisibleSoftTarget)
-    private val noContentCleanup = IslandNoContentCleanup(mainHandler) { content, background, drawableField, reason ->
-        deactivateOuterBlur(background, drawableField, reason)
+    private val noContentCleanup = IslandNoContentCleanup(mainHandler) { content, background, drawableField, reason, leavingSoft ->
+        NoContentCleanupPolicy.dispatch(
+            leavingSoft = leavingSoft,
+            onReleaseSoftGlass = { releaseAllConcreteSoftGlass(content) },
+            onClearSoftOuter = { clearOuterForSoftGlass(background, drawableField, reason) },
+            onDeactivateOuter = { deactivateOuterBlur(background, drawableField, reason) },
+        )
         contentLastTypes.remove(content)
         if (outerBlurRegistry.isEmpty()) lastIslandType = null
     }
@@ -538,11 +543,11 @@ object IslandBlurHook : BaseHook() {
                         }
                     }
                 } else if (noContent) {
-                    if (leavingSoft) {
+                    val isTransitionAnimating = contentView != null && runCatching {
+                        findMethod(contentView.javaClass, "isAnimating")?.invoke(contentView) == true
+                    }.getOrDefault(false)
+                    if (leavingSoft && !isTransitionAnimating) {
                         releaseAllConcreteSoftGlass(contentView)
-                        // Hidden/Deleted installs the stock dark outer drawable at the start of
-                        // the shrink. The fake Bionics View is the complete SOFT transition, so
-                        // remove that black writer while SystemUI owns the sampling lifecycle.
                         val backgroundView = runCatching {
                             backgroundViewField.get(contentView) as? View
                         }.getOrNull()
@@ -554,15 +559,13 @@ object IslandBlurHook : BaseHook() {
                             )
                         }
                     }
-                    // SOFT owns no outer BlurDrawable after the source clear above. Polling its
-                    // geometry until timeout was an obsolete workaround and only added UI-thread
-                    // work. Gaussian materials still need the delayed drawable release below.
-                    if (!leavingSoft) {
+                    if ((!leavingSoft || isTransitionAnimating) && contentView != null) {
                         noContentCleanup.scheduleNoContentCleanup(
                             contentView,
                             stateField,
                             backgroundViewField,
                             outerDrawableField,
+                            leavingSoft = leavingSoft,
                         )
                     }
                 }

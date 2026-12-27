@@ -639,12 +639,6 @@
     <string name="site_data_stale">Показаны кэшированные данные, возможно, не самые свежие</string>
     <string name="site_data_updated_at">Данные обновлены %1$s</string>
     <string name="retry">Повторить</string>
-    <string name="donation_list">Список донатов</string>
-    <string name="donation_list_entry_summary">Кто недавно поддержал проект</string>
-    <string name="donation_list_thanks">Спасибо каждому, кто поддерживает HyperIsland</string>
-    <string name="donation_list_summary">Донатеров: %1$d · всего ¥%2$s</string>
-    <string name="donation_amount">¥%1$s</string>
-    <string name="donation_anonymous">Аноним</string>
     <string name="changelog">Журнал изменений</string>
     <string name="telegram">Телеграмма</string>
     <string name="references">Источники</string>
@@ -704,7 +698,7 @@
     <string name="turkish">Турецкий</string>
     <string name="arabic">العربية</string>
     <string name="brazilian_portuguese">Português (Brasil)</string>
-    <string name="github_summary">1812z/HyperIsland</string>
+    <string name="github_summary">r3379722985-arch/HyperIsland-iOS</string>
     <string name="telegram_summary">HyperIsland_Модуль</string>
     <string name="lsposed_api">LSPosed API</string>
     <string name="update_lsposed">Пожалуйста, обновите версию LSPosed</string>
@@ -727,8 +721,6 @@
     <string name="security_center">Служба безопасности</string>
     <string name="restart_root_required">Пожалуйста, проверьте, предоставлены ли этому приложению ROOT-права</string>
     <string name="restart_failed">Ошибка перезапуска: %1$s</string>
-    <string name="support_development">Поддержка развития</string>
-    <string name="support_development_summary">Сделайте пожертвование разработчикам, чтобы выразить свою поддержку</string>
     <string name="documentation">Учебное пособие</string>
     <string name="documentation_summary">Нажмите, чтобы просмотреть руководства по использованию и часто задаваемые вопросы</string>
     <string name="related_resources">Связанные ресурсы</string>
@@ -1178,8 +1170,6 @@
     <string name="ha_subscription_name">Название подписки</string><string name="ha_subscription_unnamed">Подписка без названия</string><string name="ha_trigger_entity">Сущность-триггер</string><string name="ha_trigger_attribute">Атрибут-триггер</string><string name="ha_display_entity">Сущность отображения</string><string name="ha_display_attribute">Атрибут отображения</string><string name="ha_display_entity_default">Использовать сущность-триггер</string><string name="ha_reference_hint">Плейсхолдеры других сущностей: {entity_id.attribute}</string><string name="ha_island_config">Остров и уведомление</string><string name="ha_focus_style">Стиль фокус-уведомления</string><string name="ha_focus_style_notification">Стандартное уведомление (доступно сейчас)</string><string name="ha_display_mode">Логика показа</string><string name="ha_display_once">Показать один раз при выполнении условия</string><string name="ha_display_persistent">Показывать, пока условие выполняется</string><string name="ha_state_rotation">Ротация состояния</string><string name="ha_rotation_interval">Интервал ротации состояния</string><string name="ha_show_island_icon">Показывать значок острова</string><string name="device_panel">Панель устройства</string><string name="ha_device_line_1">Строка текста 1</string><string name="ha_device_line_2">Строка текста 2</string><string name="ha_device_line_3">Строка текста 3</string><string name="ha_device_metric_left">Левая сущность-процент</string><string name="ha_device_metric_right">Правая сущность-процент</string><string name="ha_device_icon">Значок устройства</string><string name="ha_device_icon_source">Источник значка</string><string name="ha_device_icon_custom_image">Своё изображение</string><string name="ha_device_icon_entity">Изображение сущности</string><string name="ha_device_metric_count">Нижние компоненты процентов</string><string name="ha_device_metric_count_one">1</string><string name="ha_device_metric_count_two">2</string><string name="ha_image_only">Можно выбрать только сущности с изображением (image/camera)</string><string name="ha_percent_only">Можно выбирать только сущности с единицей измерения в процентах</string><string name="ha_island_icon_source">Значок острова</string><string name="ha_island_icon_follow">По сущности</string><string name="ha_island_icon_custom">Свой значок</string>
     <string name="ha_charging_power">Сущность мощности</string><string name="ha_charging_current">Сущность тока</string><string name="ha_charging_voltage">Сущность напряжения</string><string name="ha_data_sources">Источники данных</string><string name="ha_focus_content">Содержимое фокус-уведомления</string><string name="ha_focus_content_entity">Источник данных содержимого уведомления</string><string name="ha_focus_content_template">Текст уведомления</string><string name="ha_focus_title_entity">Источник данных заголовка уведомления</string><string name="ha_focus_title_template">Заголовок уведомления</string><string name="ha_island_carousel_interval">Интервал смены острова</string><string name="ha_island_first_float">Разворачивать остров сразу</string><string name="ha_island_first_float_summary">Разворачивать остров при первой публикации</string><string name="ha_island_left_content">Содержимое левой части острова</string><string name="ha_island_left_entity">Источник данных левой части острова</string><string name="ha_island_left_template">Шаблон левой части острова</string><string name="ha_island_right_content">Содержимое правой части острова</string><string name="ha_island_right_entity">Источник данных правой части острова</string><string name="ha_island_right_template">Шаблон правой части острова</string><string name="ha_placeholder_copied">Плейсхолдер скопирован</string><string name="ha_select_variable">Выбрать переменную</string><string name="ha_select_variable_summary">Выберите сущность и атрибут, чтобы скопировать плейсхолдер</string><string name="ha_template_charging">Зарядка</string><string name="ha_template_custom">Другое</string><string name="ha_template_input_hint">Введите текст или используйте {entity.attribute}</string><string name="ha_template_type">Тип шаблона</string><string name="ha_display_keep">Постоянно</string><string name="ha_display_custom">Свой</string><string name="ha_display_seconds_hint">В секундах, 1 - %1$d</string>
 
-    <string name="notice_title">Объявление</string>
-    <string name="notice_confirm_countdown">Подтвердить (%1$d)</string>
     <!-- 调试工具 -->
     <string name="debug_tools">Инструменты отладки</string>
     <string name="debug_tools_description">Только для отладки. Обычным пользователям включать не нужно.</string>
@@ -1234,4 +1224,73 @@
     <string name="island_panel_voltage">Напряжение</string>
     <string name="island_panel_battery_level">Уровень заряда</string>
     <string name="island_panel_temperature">Температура</string>
+    <string name="about_fork_title">Форк с открытым исходным кодом</string>
+    <string name="about_fork_summary">Модифицировано на основе 1812z/HyperIsland под лицензией GPL-3.0. Эта сборка подписана другим ключом; перед установкой удалите официальную версию (предварительно сделайте резервную копию настроек).</string>
+    <string name="env_check_api_title">Фреймворк и удалённые настройки</string>
+    <string name="env_check_api_disconnected">Служба Xposed не подключена</string>
+    <string name="env_check_api_low">API %1$d (требуется API %2$d+)</string>
+    <string name="env_check_remote_prefs_ok">API %1$d · Удалённые настройки готовы</string>
+    <string name="env_check_remote_prefs_unavailable">API %1$d · Удалённые настройки недоступны</string>
+    <string name="env_check_scope_title">Область действия</string>
+    <string name="env_check_scope_checked">Выбрано</string>
+    <string name="env_check_scope_unchecked">Не выбрано</string>
+    <string name="env_check_scope_item">%1$s: %2$s</string>
+    <string name="env_check_scope_unknown">Сначала включите модуль в менеджере Xposed</string>
+    <string name="env_check_focus_title">Белый список фокус-уведомлений</string>
+    <string name="env_check_focus_all_ready">Разблокировано (SystemUI и XMSF)</string>
+    <string name="env_check_focus_disabled">Отключено</string>
+    <string name="env_check_focus_need_xmsf_scope">Включено; отметьте XMSF в области действия для применения</string>
+    <string name="env_check_focus_systemui_only">Разблокирован только SystemUI (авторизация XMSF выкл.)</string>
+    <string name="env_check_loading">Проверка…</string>
+    <string name="expand_animation_ios">Пружина iOS</string>
+    <string name="ext_screen_recorder_icon_ios">Красная точка iOS</string>
+    <string name="preset_builtin_ios_section">Встроенные пресеты iOS</string>
+    <string name="preset_builtin_author">Встроенный</string>
+    <string name="preset_builtin_apply">Применить</string>
+    <string name="preset_builtin_ios_pure_black_title">iOS Чистый чёрный</string>
+    <string name="preset_builtin_ios_pure_black_summary">Чисто чёрная OLED-капсула с гауссовым размытием и пружинной анимацией iOS</string>
+    <string name="preset_builtin_ios_liquid_glass_title">iOS Жидкое стекло</string>
+    <string name="preset_builtin_ios_liquid_glass_summary">Полупрозрачное мягкое стекло со слабым размытием, тонким краем и анимацией iOS</string>
+    <string name="preset_applied_restart_title">Пресет применён</string>
+    <string name="preset_applied_restart_message">Применено параметров: %1$d. Перезапустите SystemUI для применения изменений; для авторизации фокус-уведомлений, острова записи экрана и буфера обмена также перезапустите XMSF, Запись экрана и Безопасность.</string>
+    <string name="preset_applied_restart_now">Перезапустить SystemUI</string>
+    <string name="preset_applied_restart_later">Позже</string>
+    <string name="update_check_fork_notice">Это открытый форк сообщества в стиле iOS с другой подписью; официальные обновления нельзя установить поверх него.</string>
+    <!-- R5 Phase 2 (3.3.9-ios.1) -->
+    <string name="outline_style">Стиль контура</string>
+    <string name="outline_style_summary">Тонкая обводка для островов и фокус-уведомлений</string>
+    <string name="outline_style_subtle_light">Мягкий светлый</string>
+    <string name="outline_style_crisp_white">Чёткий белый</string>
+    <string name="outline_style_tinted_dark">Тёмный оттенок</string>
+    <string name="outline_width">Толщина контура</string>
+    <string name="outline_opacity">Непрозрачность контура</string>
+    <string name="privacy_island_duration">Длительность показа</string>
+    <string name="ext_status_bar_custom_section">Настройка строки состояния</string>
+    <string name="ext_status_bar_hide_all">Скрыть всю строку состояния</string>
+    <string name="ext_status_bar_hide_all_summary">Скрывает всю строку состояния и сразу восстанавливает при отключении</string>
+    <string name="ext_status_bar_icon_scale">Размер значков состояния</string>
+    <string name="ext_status_bar_icon_offset_x">Смещение значков по горизонтали</string>
+    <string name="island_balance_auto_fill">Автозаполнение баланса островов</string>
+    <string name="island_balance_auto_fill_summary">Автоматически заполнять пустые слоты при скрытии одного из островов</string>
+    <string name="default_app_island_strategy">Политика приложений по умолчанию</string>
+    <string name="default_app_island_strategy_summary">Определяет показ на острове для приложений вне белого списка</string>
+    <string name="default_app_strategy_manual">Только белый список (по умолчанию)</string>
+    <string name="default_app_strategy_messaging">Сообщения и звонки</string>
+    <string name="default_app_strategy_all">Все непостоянные приложения</string>
+    <string name="pet_outer_glow">Внешнее свечение фокус-уведомления</string>
+    <string name="pet_outer_glow_summary">Включить внешнее свечение для отдельного острова питомца</string>
+    <string name="hotspot_island">Остров точки доступа</string>
+    <string name="ext_hotspot_summary">Статус, устройства и трафик (%1$s)</string>
+    <string name="ext_hotspot_enable">Включить остров точки доступа</string>
+    <string name="ext_hotspot_enable_summary">Показывать число устройств, скорость или трафик при активной точке доступа</string>
+    <string name="ext_hotspot_show_when_empty">Показывать без подключений</string>
+    <string name="ext_hotspot_show_when_empty_summary">Оставлять остров видимым даже при 0 подключённых устройств</string>
+    <string name="ext_hotspot_left_mode">Содержимое слева</string>
+    <string name="ext_hotspot_right_mode">Содержимое справа</string>
+    <string name="ext_hotspot_mode_clients">Подключённые устройства</string>
+    <string name="ext_hotspot_mode_speed">Текущая скорость</string>
+    <string name="ext_hotspot_mode_traffic">Трафик за сеанс</string>
+    <string name="ext_hotspot_icon_color">Цвет значка точки доступа</string>
+    <string name="duo_island_mode">Режим Duo-острова</string>
+    <string name="duo_island_mode_summary">Время слева и адаптивное кольцо заряда справа (красное ниже 10%)</string>
 </resources>

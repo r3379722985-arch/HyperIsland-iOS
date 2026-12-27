@@ -88,6 +88,8 @@ internal object PetIslandNotification {
         }
         val expandable = prefs.getBoolean(CatDenSettings.EXPANDABLE, CatDenSettings.EXPANDABLE_DEFAULT)
         val quiet = prefs.getBoolean(CatDenSettings.QUIET, CatDenSettings.QUIET_DEFAULT)
+        val outerGlow = prefs.getBoolean(CatDenSettings.OUTER_GLOW, false)
+        val outerGlowColor = prefs.getString(CatDenSettings.OUTER_GLOW_COLOR).takeIf { it.isNotBlank() }
         val state = CatDenStore(app, id).read() ?: CatState()
         val displayName = state.nickname ?: model.name
         val idle = sprite.previewBitmap(PetMotion.Idle, null)
@@ -124,6 +126,10 @@ internal object PetIslandNotification {
                 focusIslandExpandRemoteViews = dark,
                 sourcePackage = app.packageName,
                 sourceChannelId = "pet_den",
+                outerGlow = outerGlow,
+                islandOuterGlow = outerGlow,
+                outEffectColor = outerGlowColor,
+                islandOuterGlowColor = outerGlowColor,
                 notificationOnlyAlertOnce = true,
                 notificationSilent = true,
             ))

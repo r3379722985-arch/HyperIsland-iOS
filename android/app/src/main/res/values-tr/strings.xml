@@ -639,12 +639,6 @@
     <string name="site_data_stale">Önbellek gösteriliyor, en güncel olmayabilir</string>
     <string name="site_data_updated_at">Veriler %1$s güncellendi</string>
     <string name="retry">Yeniden dene</string>
-    <string name="donation_list">Bağış listesi</string>
-    <string name="donation_list_entry_summary">Projeyi son destekleyenleri gör</string>
-    <string name="donation_list_thanks">HyperIsland\'i destekleyen herkese teşekkürler</string>
-    <string name="donation_list_summary">%1$d bağışçı · toplam ¥%2$s</string>
-    <string name="donation_amount">¥%1$s</string>
-    <string name="donation_anonymous">Anonim</string>
     <string name="changelog">Değişiklik günlüğü</string>
     <string name="telegram">Telegram</string>
     <string name="references">Referanslar</string>
@@ -704,7 +698,7 @@
     <string name="turkish">Türkçe</string>
     <string name="arabic">العربية</string>
     <string name="brazilian_portuguese">Português (Brasil)</string>
-    <string name="github_summary">1812z/HyperIsland</string>
+    <string name="github_summary">r3379722985-arch/HyperIsland-iOS</string>
     <string name="telegram_summary">HyperIsland_Module</string>
     <string name="lsposed_api">LSPosed API</string>
     <string name="update_lsposed">LSPosed’ı güncelleyin</string>
@@ -727,8 +721,6 @@
     <string name="security_center">Güvenlik Merkezi</string>
     <string name="restart_root_required">ROOT izninin verildiğini kontrol edin</string>
     <string name="restart_failed">Yeniden başlatılamadı: %1$s</string>
-    <string name="support_development">Geliştirmeyi destekle</string>
-    <string name="support_development_summary">Desteğinizi göstermek için bağış yapın</string>
     <string name="documentation">Eğitim</string>
     <string name="documentation_summary">Kullanım eğitimleri ve SSS için dokunun</string>
     <string name="related_resources">İlgili kaynaklar</string>
@@ -1178,8 +1170,6 @@
     <string name="ha_subscription_name">Abonelik adı</string><string name="ha_subscription_unnamed">Adsız abonelik</string><string name="ha_trigger_entity">Tetikleyici varlık</string><string name="ha_trigger_attribute">Tetikleyici özniteliği</string><string name="ha_display_entity">Görüntüleme varlığı</string><string name="ha_display_attribute">Görüntüleme özniteliği</string><string name="ha_display_entity_default">Tetikleyici varlığı kullan</string><string name="ha_reference_hint">Varlıklar arası yer tutucular: {entity_id.attribute}</string><string name="ha_island_config">Ada ve bildirim</string><string name="ha_focus_style">Odak stili</string><string name="ha_focus_style_notification">Standart bildirim (şimdi kullanılabilir)</string><string name="ha_display_mode">Görüntüleme mantığı</string><string name="ha_display_once">Koşul karşılandığında bir kez göster</string><string name="ha_display_persistent">Koşul karşılandığı sürece göster</string><string name="ha_state_rotation">Durum döngüsü</string><string name="ha_rotation_interval">Durum döngüsü aralığı</string><string name="ha_show_island_icon">Ada simgesini göster</string><string name="device_panel">Cihaz paneli</string><string name="ha_device_line_1">Metin satırı 1</string><string name="ha_device_line_2">Metin satırı 2</string><string name="ha_device_line_3">Metin satırı 3</string><string name="ha_device_metric_left">Sol yüzde varlığı</string><string name="ha_device_metric_right">Sağ yüzde varlığı</string><string name="ha_device_icon">Cihaz simgesi</string><string name="ha_device_icon_source">Simge kaynağı</string><string name="ha_device_icon_custom_image">Özel görsel</string><string name="ha_device_icon_entity">Varlık görseli</string><string name="ha_device_metric_count">Alt yüzde bileşenleri</string><string name="ha_device_metric_count_one">1</string><string name="ha_device_metric_count_two">2</string><string name="ha_image_only">Yalnızca görseli olan varlıklar (image/camera) seçilebilir</string><string name="ha_percent_only">Yalnızca yüzde birimli varlıklar seçilebilir</string><string name="ha_island_icon_source">Ada simgesi</string><string name="ha_island_icon_follow">Varlığı izle</string><string name="ha_island_icon_custom">Özel</string>
     <string name="ha_charging_power">Güç varlığı</string><string name="ha_charging_current">Akım varlığı</string><string name="ha_charging_voltage">Gerilim varlığı</string><string name="ha_data_sources">Veri kaynakları</string><string name="ha_focus_content">Odak bildirimi içeriği</string><string name="ha_focus_content_entity">Bildirim içeriği veri kaynağı</string><string name="ha_focus_content_template">Bildirim içeriği</string><string name="ha_focus_title_entity">Bildirim başlığı veri kaynağı</string><string name="ha_focus_title_template">Bildirim başlığı</string><string name="ha_island_carousel_interval">Ada döngü aralığı</string><string name="ha_island_first_float">Adayı ilk seferde genişlet</string><string name="ha_island_first_float_summary">İlk gösterimde adayı genişletir</string><string name="ha_island_left_content">Ada sol içeriği</string><string name="ha_island_left_entity">Ada sol veri kaynağı</string><string name="ha_island_left_template">Ada sol şablonu</string><string name="ha_island_right_content">Ada sağ içeriği</string><string name="ha_island_right_entity">Ada sağ veri kaynağı</string><string name="ha_island_right_template">Ada sağ şablonu</string><string name="ha_placeholder_copied">Yer tutucu kopyalandı</string><string name="ha_select_variable">Değişken seç</string><string name="ha_select_variable_summary">Varlık ve öznitelik seçin, yer tutucu kopyalanır</string><string name="ha_template_charging">Şarj</string><string name="ha_template_custom">Özel</string><string name="ha_template_input_hint">İçerik girin veya {entity.attribute} kullanın</string><string name="ha_template_type">Şablon türü</string><string name="ha_display_keep">Kalıcı</string><string name="ha_display_custom">Özel</string><string name="ha_display_seconds_hint">Saniye cinsinden, 1 - %1$d</string>
 
-    <string name="notice_title">Duyuru</string>
-    <string name="notice_confirm_countdown">Onayla (%1$d)</string>
     <!-- 调试工具 -->
     <string name="debug_tools">Hata ayıklama araçları</string>
     <string name="debug_tools_description">Yalnızca hata ayıklama içindir. Normal kullanıcılar açmamalıdır.</string>
@@ -1234,4 +1224,73 @@
     <string name="island_panel_voltage">Gerilim</string>
     <string name="island_panel_battery_level">Pil seviyesi</string>
     <string name="island_panel_temperature">Sıcaklık</string>
+    <string name="about_fork_title">Açık kaynaklı çatal sürüm</string>
+    <string name="about_fork_summary">GPL-3.0 lisansı altında 1812z/HyperIsland temel alınarak düzenlenmiştir. Bu derleme resmi sürümden farklı bir imza anahtarı kullanır; önce resmi sürümü kaldırın (ayarlarınızı önceden yedekleyin).</string>
+    <string name="env_check_api_title">Çerçeve ve uzak tercihler</string>
+    <string name="env_check_api_disconnected">Xposed hizmeti bağlı değil</string>
+    <string name="env_check_api_low">API %1$d (API %2$d+ gerekir)</string>
+    <string name="env_check_remote_prefs_ok">API %1$d · Uzak tercihler hazır</string>
+    <string name="env_check_remote_prefs_unavailable">API %1$d · Uzak tercihler kullanılamıyor</string>
+    <string name="env_check_scope_title">Kapsam</string>
+    <string name="env_check_scope_checked">Seçili</string>
+    <string name="env_check_scope_unchecked">Seçili değil</string>
+    <string name="env_check_scope_item">%1$s: %2$s</string>
+    <string name="env_check_scope_unknown">Önce Xposed yöneticisinde modülü etkinleştirin</string>
+    <string name="env_check_focus_title">Odak bildirimi beyaz listesi</string>
+    <string name="env_check_focus_all_ready">Kilidi açık (SystemUI ve XMSF)</string>
+    <string name="env_check_focus_disabled">Etkin değil</string>
+    <string name="env_check_focus_need_xmsf_scope">Etkin; geçerli olması için kapsamda XMSF seçin</string>
+    <string name="env_check_focus_systemui_only">Yalnızca SystemUI kilidi açık (XMSF doğrulaması kapalı)</string>
+    <string name="env_check_loading">Denetleniyor…</string>
+    <string name="expand_animation_ios">iOS Yayı</string>
+    <string name="ext_screen_recorder_icon_ios">iOS Kırmızı Nokta</string>
+    <string name="preset_builtin_ios_section">Yerleşik iOS Ön Ayarları</string>
+    <string name="preset_builtin_author">Yerleşik</string>
+    <string name="preset_builtin_apply">Uygula</string>
+    <string name="preset_builtin_ios_pure_black_title">iOS Saf Siyah</string>
+    <string name="preset_builtin_ios_pure_black_summary">Gauss bulanıklığı ve iOS yay animasyonlu saf siyah OLED kapsül</string>
+    <string name="preset_builtin_ios_liquid_glass_title">iOS Sıvı Cam</string>
+    <string name="preset_builtin_ios_liquid_glass_summary">Hafif bulanık yarı saydam yumuşak cam, ince kenar ve iOS yay animasyonu</string>
+    <string name="preset_applied_restart_title">Ön Ayar Uygulandı</string>
+    <string name="preset_applied_restart_message">%1$d öğe uygulandı. Tüm değişikliklerin geçerli olması için SystemUI yeniden başlatılmalıdır; odak bildirimi doğrulaması, ekran kaydedici adası ve pano dönüştürme için XMSF, Ekran Kaydedici ve Güvenlik de yeniden başlatılmalıdır.</string>
+    <string name="preset_applied_restart_now">SystemUI Yeniden Başlat</string>
+    <string name="preset_applied_restart_later">Daha Sonra</string>
+    <string name="update_check_fork_notice">Bu, farklı imza anahtarına sahip açık kaynaklı iOS tarzı bir topluluk sürümüdür; resmi güncellemeler üzerine kurulamaz.</string>
+    <!-- R5 Phase 2 (3.3.9-ios.1) -->
+    <string name="outline_style">Kenarlık stili</string>
+    <string name="outline_style_summary">Adalar ve odak bildirimleri için ince kenarlık ön ayarı uygula</string>
+    <string name="outline_style_subtle_light">Yumuşak açık</string>
+    <string name="outline_style_crisp_white">Net beyaz</string>
+    <string name="outline_style_tinted_dark">Koyu tonlu</string>
+    <string name="outline_width">Kenarlık kalınlığı</string>
+    <string name="outline_opacity">Kenarlık opaklığı</string>
+    <string name="privacy_island_duration">Gösterim süresi</string>
+    <string name="ext_status_bar_custom_section">Durum çubuğu özelleştirme</string>
+    <string name="ext_status_bar_hide_all">Tüm durum çubuğunu gizle</string>
+    <string name="ext_status_bar_hide_all_summary">Durum çubuğunun tamamını gizler, kapatıldığında anında geri yükler</string>
+    <string name="ext_status_bar_icon_scale">Durum simgesi boyutu</string>
+    <string name="ext_status_bar_icon_offset_x">Durum simgesi yatay konumu</string>
+    <string name="island_balance_auto_fill">Ada dengesi otomatik doldurma</string>
+    <string name="island_balance_auto_fill_summary">Bir ada kaldırıldığında boş kalan denge yuvasını otomatik doldur</string>
+    <string name="default_app_island_strategy">Varsayılan uygulama ada stratejisi</string>
+    <string name="default_app_island_strategy_summary">Beyaz listede olmayan uygulamaların adaya girişini yönet</string>
+    <string name="default_app_strategy_manual">Yalnızca beyaz liste (varsayılan)</string>
+    <string name="default_app_strategy_messaging">Mesajlaşma ve aramalar</string>
+    <string name="default_app_strategy_all">Sürekli olmayan tüm uygulamalar</string>
+    <string name="pet_outer_glow">Odak bildirimi dış parıltısı</string>
+    <string name="pet_outer_glow_summary">Ayrı evcil hayvan adası ve odak bildirimi için dış parıltı ekle</string>
+    <string name="hotspot_island">Ortak Erişim Noktası Adası</string>
+    <string name="ext_hotspot_summary">Durum, bağlı cihazlar ve veri (%1$s)</string>
+    <string name="ext_hotspot_enable">Ortak Erişim Noktası Adasını etkinleştir</string>
+    <string name="ext_hotspot_enable_summary">Paylaşım açıkken bağlı cihaz sayısını, hızı veya oturum verisini göster</string>
+    <string name="ext_hotspot_show_when_empty">Bağlı cihaz yokken göster</string>
+    <string name="ext_hotspot_show_when_empty_summary">Bağlı cihaz sayısı 0 olsa bile adayı görünür tut</string>
+    <string name="ext_hotspot_left_mode">Sol içerik</string>
+    <string name="ext_hotspot_right_mode">Sağ içerik</string>
+    <string name="ext_hotspot_mode_clients">Bağlı cihazlar</string>
+    <string name="ext_hotspot_mode_speed">Anlık hız</string>
+    <string name="ext_hotspot_mode_traffic">Oturum verisi</string>
+    <string name="ext_hotspot_icon_color">Simge rengi</string>
+    <string name="duo_island_mode">Duo Ada modu</string>
+    <string name="duo_island_mode_summary">Solda saat, sağda kontrasta uyumlu pil halkası gösterir (%10 altında kırmızı)</string>
 </resources>

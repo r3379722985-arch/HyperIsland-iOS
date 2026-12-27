@@ -246,7 +246,13 @@ object IslandTransitionVisualHook : BaseHook() {
     ) {
         val delegateClass = runCatching { classLoader.loadClass(ANIMATION_DELEGATE_CLASS) }.getOrNull()
         val animatorClass = delegateClass?.let { findMethod(it, "getFakeViewAnimator")?.returnType }
-            ?: findFirstClass(classLoader, FAKE_VIEW_ANIMATOR_CLASSES) ?: return
+            ?: findFirstClass(classLoader, FAKE_VIEW_ANIMATOR_CLASSES)
+            ?: delegateClass?.declaredFields?.asSequence()?.map { it.type }?.distinct()?.firstOrNull { candidate ->
+                candidate.name.startsWith("miui.systemui.dynamicisland.") &&
+                    candidate.declaredMethods.any {
+                        it.name == "fakeViewToExpanded" || it.name == "fakeViewToBigIsland"
+                    }
+            } ?: return
         val getFakeView = findMethod(animatorClass, "getFakeView") ?: return
         if (!hookedAnimatorClasses.add(animatorClass)) return
         log(module) { "fake animator source hooked class=${animatorClass.name}" }

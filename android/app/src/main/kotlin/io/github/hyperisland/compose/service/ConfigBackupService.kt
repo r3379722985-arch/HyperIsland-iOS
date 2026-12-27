@@ -67,66 +67,53 @@ internal object ConfigBackupService {
         val root = runCatching { JSONObject(raw) }.getOrElse { throw InvalidConfigException() }
         val settings = root.optJSONObject("settings") ?: throw InvalidConfigException()
         val values = linkedMapOf<String, Any>()
+        var totalSettingsKeys = 0
         settings.keys().forEach { key ->
             if (isLocalPetKey(key)) return@forEach
-            if (!key.startsWith("pref_") || !validPackageConfig(key, settings.opt(key))) {
-                throw InvalidConfigException()
+            totalSettingsKeys++
+            val rawValue = settings.opt(key)
+            if (rawValue == null || rawValue === JSONObject.NULL) return@forEach
+            if (!key.startsWith("pref_") || !validPackageConfig(key, rawValue)) {
+                return@forEach
             }
-            val value = settings.opt(key)
-            if (value is Boolean || value is String || value is Number) {
-                values[key] = when (key) {
-                    CatDenSettings.SHOW_ON_ISLAND, CatDenSettings.QUIET, CatDenSettings.EXPANDABLE,
-                    CatDenSettings.SHOW_IN_BOTTOM_BAR, CatDenSettings.FIXED_WIDTH_ENABLED,
-                    PREF_GLASS_EFFECTS_ENABLED, PREF_UI_GLASS_ENABLED, PREF_CARD_GLASS_ENABLED,
-                    PREF_NAVIGATION_BAR_GLASS_ENABLED, IslandMediaBackgroundConfig.KEY ->
-                        value as? Boolean ?: throw InvalidConfigException()
-                    CatDenSettings.DISPLAY_MODE -> CatDenSettings.displayMode(value as? String ?: throw InvalidConfigException())
-                    CatDenSettings.FIXED_WIDTH -> (value as? Number)?.toLong()
-                        ?.let { IslandWidthPreferences.clamp(it).toLong() } ?: throw InvalidConfigException()
-                    PREF_UI_GLASS_TRANSPARENCY, PREF_CARD_GLASS_TRANSPARENCY,
-                    PREF_NAVIGATION_BAR_GLASS_TRANSPARENCY -> (value as? Number)?.toLong()
-                        ?.coerceIn(0, MAX_UI_GLASS_TRANSPARENCY) ?: throw InvalidConfigException()
-                    PREF_UI_GLASS_BLUR_RADIUS, PREF_CARD_GLASS_BLUR_RADIUS,
-                    PREF_NAVIGATION_BAR_GLASS_BLUR_RADIUS -> (value as? Number)?.toLong()
-                        ?.coerceIn(0, MAX_UI_GLASS_BLUR_RADIUS) ?: throw InvalidConfigException()
-                    PREF_WALLPAPER_BLUR_RADIUS -> (value as? Number)?.toLong()
-                        ?.coerceIn(0, MAX_WALLPAPER_BLUR_RADIUS) ?: throw InvalidConfigException()
-                    PREF_WALLPAPER_BRIGHTNESS -> (value as? Number)?.toLong()
-                        ?.coerceIn(0, MAX_WALLPAPER_BRIGHTNESS) ?: throw InvalidConfigException()
-                    PREF_WALLPAPER_DARK_BRIGHTNESS -> (value as? Number)?.toLong()
-                        ?.coerceIn(0, MAX_WALLPAPER_DARK_BRIGHTNESS) ?: throw InvalidConfigException()
-                    PREF_NAVIGATION_BAR_STYLE -> NavigationBarStyle.entries
-                        .firstOrNull { it.storedValue == value }?.storedValue ?: throw InvalidConfigException()
-                    SoftGlassSceneBrightnessConfig.BRIGHTNESS_KEY -> SoftGlassSceneBrightnessConfig.brightness(
-                        (value as? Number)?.toLong() ?: throw InvalidConfigException(),
-                    )
-                    StatusBarScrollToTopMode.KEY -> StatusBarScrollToTopMode.fromStoredValue(
-                        value as? String ?: throw InvalidConfigException(),
-                    ).storedValue
-                    SystemUiEffectLevel.KEY -> SystemUiEffectLevel.fromStoredValue(
-                        (value as? Number)?.toLong() ?: throw InvalidConfigException(),
-                    ).toLong()
-                    IslandBehaviorConfig.STYLE_KEY -> IslandBehaviorConfig.style(
-                        value as? String ?: throw InvalidConfigException(),
-                    )
-                    IslandBehaviorConfig.COLOR_KEY -> IslandBehaviorConfig.color(
-                        value as? String ?: throw InvalidConfigException(),
-                    )
-                    // 指示器几何参数是连续值，越界会让滑条落空，导入时先收敛到合法区间。
-                    IslandBehaviorConfig.INDICATOR_GAP_KEY -> IslandBehaviorConfig.indicatorGap(
-                        (value as? Number)?.toLong() ?: throw InvalidConfigException(),
-                    )
-                    IslandBehaviorConfig.INDICATOR_ANGLE_KEY -> IslandBehaviorConfig.indicatorAngle(
-                        (value as? Number)?.toLong() ?: throw InvalidConfigException(),
-                    )
-                    IslandBehaviorConfig.INDICATOR_WIDTH_KEY -> IslandBehaviorConfig.indicatorWidth(
-                        (value as? Number)?.toLong() ?: throw InvalidConfigException(),
-                    )
-                    else -> value
-                }
-            } else if (value != null && value !== JSONObject.NULL) {
-                throw InvalidConfigException()
+            val value = BackupValueSanitizer.sanitizePrimitive(key, rawValue) ?: return@forEach
+            val normalized: Any? = when (key) {
+                CatDenSettings.SHOW_ON_ISLAND, CatDenSettings.QUIET, CatDenSettings.EXPANDABLE,
+                CatDenSettings.SHOW_IN_BOTTOM_BAR, CatDenSettings.FIXED_WIDTH_ENABLED,
+                PREF_GLASS_EFFECTS_ENABLED, PREF_UI_GLASS_ENABLED, PREF_CARD_GLASS_ENABLED,
+                PREF_NAVIGATION_BAR_GLASS_ENABLED, IslandMediaBackgroundConfig.KEY ->
+                    value as? Boolean
+                CatDenSettings.DISPLAY_MODE -> (value as? String)?.let(CatDenSettings::displayMode)
+                CatDenSettings.FIXED_WIDTH -> (value as? Number)?.toLong()
+                    ?.let { IslandWidthPreferences.clamp(it).toLong() }
+                PREF_UI_GLASS_TRANSPARENCY, PREF_CARD_GLASS_TRANSPARENCY,
+                PREF_NAVIGATION_BAR_GLASS_TRANSPARENCY -> (value as? Number)?.toLong()
+                    ?.coerceIn(0, MAX_UI_GLASS_TRANSPARENCY)
+                PREF_UI_GLASS_BLUR_RADIUS, PREF_CARD_GLASS_BLUR_RADIUS,
+                PREF_NAVIGATION_BAR_GLASS_BLUR_RADIUS -> (value as? Number)?.toLong()
+                    ?.coerceIn(0, MAX_UI_GLASS_BLUR_RADIUS)
+                PREF_WALLPAPER_BLUR_RADIUS -> (value as? Number)?.toLong()
+                    ?.coerceIn(0, MAX_WALLPAPER_BLUR_RADIUS)
+                PREF_WALLPAPER_BRIGHTNESS -> (value as? Number)?.toLong()
+                    ?.coerceIn(0, MAX_WALLPAPER_BRIGHTNESS)
+                PREF_WALLPAPER_DARK_BRIGHTNESS -> (value as? Number)?.toLong()
+                    ?.coerceIn(0, MAX_WALLPAPER_DARK_BRIGHTNESS)
+                PREF_NAVIGATION_BAR_STYLE -> NavigationBarStyle.entries
+                    .firstOrNull { it.storedValue == value }?.storedValue
+                SoftGlassSceneBrightnessConfig.BRIGHTNESS_KEY -> (value as? Number)?.toLong()
+                    ?.let(SoftGlassSceneBrightnessConfig::brightness)
+                StatusBarScrollToTopMode.KEY -> (value as? String)
+                    ?.let { StatusBarScrollToTopMode.fromStoredValue(it).storedValue }
+                SystemUiEffectLevel.KEY -> (value as? Number)?.toLong()
+                    ?.let { SystemUiEffectLevel.fromStoredValue(it).toLong() }
+                else -> value
             }
+            if (normalized != null) {
+                values[key] = normalized
+            }
+        }
+        if (totalSettingsKeys > 0 && values.isEmpty()) {
+            throw InvalidConfigException()
         }
         root.optString("appVersion").trim().takeIf(String::isNotEmpty)?.let { appVersion ->
             values.putIfAbsent("pref_config_app_version", appVersion)

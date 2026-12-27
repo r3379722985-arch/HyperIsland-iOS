@@ -2,6 +2,7 @@ package io.github.hyperisland.xposed.hook.SystemUI.extensions
 
 import android.view.View
 import android.widget.ImageView
+import io.github.hyperisland.xposed.ConfigManager
 import io.github.hyperisland.xposed.diagnostics.profiledHook
 import io.github.hyperisland.xposed.hook.BaseHook
 import io.github.libxposed.api.XposedModule
@@ -11,8 +12,12 @@ import io.github.libxposed.api.XposedModuleInterface.PackageLoadedParam
 object PrivacyDotDisableHook : BaseHook() {
 
     private const val TAG = "HyperIsland[PrivacyDotDisable]"
+    private const val PREF_ENABLED = "pref_disable_status_bar_privacy_dot"
     private const val SYSTEM_UI = "com.android.systemui"
     private const val CONTROL_CENTER = "$SYSTEM_UI.controlcenter.shade"
+
+    @Volatile
+    private var enabled = false
 
     @Volatile
     private var dotViewIds: IntArray? = null
@@ -20,6 +25,11 @@ object PrivacyDotDisableHook : BaseHook() {
     override fun getTag() = TAG
 
     override fun onInit(module: XposedModule, param: PackageLoadedParam) {
+        enabled = ConfigManager.getBoolean(PREF_ENABLED, false)
+        ConfigManager.addChangeListener(PREF_ENABLED) {
+            enabled = ConfigManager.getBoolean(PREF_ENABLED, false)
+        }
+        enabled = ConfigManager.getBoolean(PREF_ENABLED, false)
         val loader = param.defaultClassLoader
         runCatching { hookStatusBarDotBinding(module, loader) }
             .onFailure { logWarn(module, "Unable to hook status-bar dot binding: ${it.message}") }
@@ -36,6 +46,7 @@ object PrivacyDotDisableHook : BaseHook() {
         val bindDot = controller.getDeclaredMethod("initFolme\$2")
         module.profiledHook(TAG, bindDot).intercept { chain ->
             val result = chain.proceed()
+            if (!enabled) return@intercept result
             // Folme animates View alpha. The ImageView's drawable alpha is independent of it.
             (dotField.get(chain.thisObject) as? ImageView)?.imageAlpha = 0
             result
@@ -50,6 +61,7 @@ object PrivacyDotDisableHook : BaseHook() {
         val attach = container.getDeclaredMethod("onAttachedToWindow")
         module.profiledHook(TAG, attach).intercept { chain ->
             val result = chain.proceed()
+            if (!enabled) return@intercept result
             val view = chain.thisObject as View
             val transitionContainerId = view.resources.getIdentifier("normal_fake_privacy_container", "id", SYSTEM_UI)
             if (transitionContainerId != 0 && view.id == transitionContainerId) {
@@ -66,6 +78,7 @@ object PrivacyDotDisableHook : BaseHook() {
         val translationY = controller.getDeclaredField("normalControlPrivacyTranslationY").apply { isAccessible = true }
         module.profiledHook(TAG, controller.getDeclaredMethod("updateLocation")).intercept { chain ->
             val result = chain.proceed()
+            if (!enabled) return@intercept result
             val instance = chain.thisObject
             // The stock calculation uses the dot's bounds even when its image is transparent.
             anchor.set(instance, null)
@@ -78,6 +91,7 @@ object PrivacyDotDisableHook : BaseHook() {
     private fun hookDotVisibility(module: XposedModule) {
         val setVisibility = View::class.java.getDeclaredMethod("setVisibility", Int::class.javaPrimitiveType)
         module.profiledHook(TAG, setVisibility).intercept { chain ->
+            if (!enabled) return@intercept chain.proceed()
             val view = chain.thisObject as View
             if (chain.args[0] == View.VISIBLE && view.id != View.NO_ID &&
                 view.id in resolveDotViewIds(module, view)

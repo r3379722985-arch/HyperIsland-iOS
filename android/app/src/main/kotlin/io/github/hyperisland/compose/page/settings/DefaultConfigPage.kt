@@ -31,6 +31,7 @@ import io.github.hyperisland.compose.component.parseHexColor
 import io.github.hyperisland.compose.component.toArgbHex
 import io.github.hyperisland.compose.data.DefaultConfigSettings
 import io.github.hyperisland.compose.data.FlutterPrefsRepository
+import io.github.hyperisland.compose.data.rememberStringPreference
 import io.github.hyperisland.compose.data.channel.STATUS_BAR_ICON_HIDE
 import io.github.hyperisland.compose.data.channel.STATUS_BAR_ICON_SHOW
 import io.github.hyperisland.compose.data.channel.STATUS_BAR_ICON_SYSTEM
@@ -64,6 +65,13 @@ internal fun DefaultConfigPage(
         stringResource(R.string.marquee_once_override),
         stringResource(R.string.marquee_twice_override),
     )
+    val defaultAppStrategyValues = remember { listOf("manual", "messaging_only", "all_apps") }
+    val defaultAppStrategyLabels = listOf(
+        stringResource(R.string.default_app_strategy_manual),
+        stringResource(R.string.default_app_strategy_messaging),
+        stringResource(R.string.default_app_strategy_all),
+    )
+    val defaultAppStrategy = rememberStringPreference(prefs, KEY_DEFAULT_APP_ISLAND_STRATEGY, "manual")
     val statusBarIconValues = remember {
         listOf(STATUS_BAR_ICON_SHOW, STATUS_BAR_ICON_HIDE, STATUS_BAR_ICON_SYSTEM)
     }
@@ -92,6 +100,19 @@ internal fun DefaultConfigPage(
         item {
             SectionTitle(stringResource(R.string.behavior))
             AppCard {
+                PageDropdownPreference(
+                    items = defaultAppStrategyLabels,
+                    selectedIndex = defaultAppStrategyValues.indexOf(defaultAppStrategy.value).coerceAtLeast(0),
+                    title = stringResource(R.string.default_app_island_strategy),
+                    summary = stringResource(R.string.default_app_island_strategy_summary),
+                    insideMargin = DEFAULT_ITEM_MARGIN,
+                    onSelectedIndexChange = { index ->
+                        val next = defaultAppStrategyValues[index]
+                        defaultAppStrategy.value = next
+                        if (next == "manual") prefs.remove(KEY_DEFAULT_APP_ISLAND_STRATEGY)
+                        else prefs.putString(KEY_DEFAULT_APP_ISLAND_STRATEGY, next)
+                    },
+                )
                 SwitchPreference(
                     checked = settings.firstFloat,
                     onCheckedChange = { update(settings.copy(firstFloat = it)) },
@@ -338,3 +359,4 @@ private val DEFAULT_ITEM_MARGIN = PaddingValues(horizontal = 18.dp, vertical = 1
 private const val GLOW_ON = "on"
 private const val GLOW_OFF = "off"
 private const val GLOW_FOLLOW_DYNAMIC = "follow_dynamic"
+private const val KEY_DEFAULT_APP_ISLAND_STRATEGY = "pref_default_app_island_strategy"

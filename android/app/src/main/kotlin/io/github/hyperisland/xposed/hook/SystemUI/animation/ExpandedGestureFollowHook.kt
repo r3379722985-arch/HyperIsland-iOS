@@ -33,7 +33,7 @@ object ExpandedGestureFollowHook : BaseHook() {
     override fun onConfigChanged() {
         val type = ConfigManager.getString(ExpandedCollapsePreferences.TYPE, "system")
         // Hidden custom-style preferences stay saved, but must not affect system animations.
-        enabled = type == "lively" &&
+        enabled = ExpandedCollapsePreferences.isCustomType(type) &&
             ConfigManager.getBoolean(ExpandedCollapsePreferences.GESTURE_FOLLOW, false)
         ExpandedParabolicAnimationHook.setEnabled(
             enabled && ConfigManager.getBoolean(ExpandedCollapsePreferences.PARABOLIC, false),
@@ -58,13 +58,29 @@ object ExpandedGestureFollowHook : BaseHook() {
         installRawSwipe(module, loader)
         ExpandedMiniWindowFollowHook.install(module, loader)
         ExpandedParabolicAnimationHook.install(module, loader)
-        val candidates = listOf("anim.ui.animator.IslandSwipeAnimator",
-            "anim.p110ui.animator.IslandSwipeAnimator", "anim.p120ui.animator.IslandSwipeAnimator",
-            "anim.DynamicIslandAnimationDelegate")
-        for (name in candidates) {
-            val clazz = runCatching {
-                Class.forName("miui.systemui.dynamicisland.$name", false, loader)
-            }.getOrNull() ?: continue
+        val candidates = buildList<Class<*>> {
+            listOf(
+                "anim.ui.animator.IslandSwipeAnimator",
+                "anim.p110ui.animator.IslandSwipeAnimator",
+                "anim.p120ui.animator.IslandSwipeAnimator",
+            ).forEach { name ->
+                runCatching { Class.forName("miui.systemui.dynamicisland.$name", false, loader) }
+                    .getOrNull()?.let(::add)
+            }
+            val delegateClass = runCatching {
+                Class.forName("miui.systemui.dynamicisland.anim.DynamicIslandAnimationDelegate", false, loader)
+            }.getOrNull()
+            delegateClass?.declaredFields?.asSequence()?.map { it.type }?.distinct()?.forEach { candidate ->
+                if (candidate.name.startsWith("miui.systemui.dynamicisland.") &&
+                    candidate !in this &&
+                    candidate.declaredMethods.any { it.name == "swipeUpExpandedAnimation" }
+                ) {
+                    add(candidate)
+                }
+            }
+            if (delegateClass != null && delegateClass !in this) add(delegateClass)
+        }
+        for (clazz in candidates) {
             if (hooked.contains(clazz)) continue
             runCatching {
                 val swipe = clazz.declaredMethods.firstOrNull {

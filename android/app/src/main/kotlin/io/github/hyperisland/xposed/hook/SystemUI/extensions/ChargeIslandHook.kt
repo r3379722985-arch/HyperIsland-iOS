@@ -3,6 +3,7 @@ package io.github.hyperisland.xposed.hook.SystemUI.extensions
 import io.github.hyperisland.xposed.diagnostics.profiledHook
 
 import android.animation.ValueAnimator
+import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Bundle
 import android.os.Handler
@@ -76,7 +77,20 @@ object ChargeIslandHook : BaseHook() {
         }
         hookChargeModel(module, param.defaultClassLoader)
         hookIslandTextHolder(module, param.defaultClassLoader)
+        currentApplication()?.let {
+            try {
+                IslandDataManager.register(it)
+            } catch (_: Throwable) {
+            }
+        }
     }
+
+    @SuppressLint("PrivateApi")
+    private fun currentApplication(): android.app.Application? = runCatching {
+        Class.forName("android.app.ActivityThread")
+            .getMethod("currentApplication")
+            .invoke(null) as? android.app.Application
+    }.getOrNull()
 
     private fun hookApplicationOnCreate(module: XposedModule, classLoader: ClassLoader) {
         runCatching {

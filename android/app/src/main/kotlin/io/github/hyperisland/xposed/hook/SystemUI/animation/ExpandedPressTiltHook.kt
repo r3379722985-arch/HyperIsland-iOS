@@ -64,7 +64,7 @@ object ExpandedPressTiltHook : BaseHook() {
 
     override fun getTag() = "HyperIsland[PressTilt]"
     override fun onConfigChanged() {
-        enabled = ConfigManager.getString(Keys.TYPE, "system") == "lively" &&
+        enabled = Keys.isCustomType(ConfigManager.getString(Keys.TYPE, Keys.TYPE_SYSTEM)) &&
             ConfigManager.getBoolean(Keys.PRESS_TILT, false)
         if (!enabled) main.post { if (!enabled) presses.values.toList().forEach(::stop) }
     }

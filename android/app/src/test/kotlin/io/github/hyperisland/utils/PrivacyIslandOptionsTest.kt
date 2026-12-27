@@ -54,4 +54,26 @@ class PrivacyIslandOptionsTest {
         assertEquals(PrivacyDotGeometry(offsetXDp = -10, offsetYDp = 6, sizePercent = 150), options.dotGeometry)
         assertEquals(PrivacyDotGeometry.DEFAULT, PrivacyIslandOptions.decode("$saved|,,").dotGeometry)
     }
+
+    @Test
+    fun takeoverDurationRoundTripsAndClampsSafely() {
+        val custom = PrivacyIslandOptions(takeoverDurationSeconds = 9)
+        val decoded = PrivacyIslandOptions.decode(custom.encode())
+        assertEquals(9, decoded.takeoverDurationSeconds)
+        assertEquals(9_000L, decoded.takeoverDurationMs)
+
+        val base = PrivacyIslandOptions().encode()
+        assertEquals(
+            PrivacyIslandOptions.DEFAULT_TAKEOVER_DURATION_SECONDS,
+            PrivacyIslandOptions.decode(base).takeoverDurationSeconds,
+        )
+        assertEquals(
+            PrivacyIslandOptions.TAKEOVER_DURATION_RANGE.last,
+            PrivacyIslandOptions.decode("$base|false|0,0,100|99").takeoverDurationSeconds,
+        )
+        assertEquals(
+            PrivacyIslandOptions.TAKEOVER_DURATION_RANGE.first,
+            PrivacyIslandOptions.decode("$base|false|0,0,100|0").takeoverDurationSeconds,
+        )
+    }
 }
