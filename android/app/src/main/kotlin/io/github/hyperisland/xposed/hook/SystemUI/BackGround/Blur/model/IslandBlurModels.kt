@@ -46,15 +46,32 @@ internal data class MaterialConfig(
     val highlight: Boolean,
     val depthEffect: Int = 100,
 ) {
-    val isCustom get() = type != MaterialType.DEFAULT
+    val isCustom get() = type != MaterialType.DEFAULT && !isOpaqueBlackGaussian
 
-    fun toBlurConfig() = BlurConfig(
-        type == MaterialType.GAUSSIAN ||
+    /**
+     * 100% 不透明纯黑高斯（#FF000000）完全遮挡底层模糊，却会向 SurfaceFlinger 持续
+     * 提交活跃 blurRegion，迫使整屏应用退出低功耗 DEVICE 硬件叠加并降级为 120Hz GPU
+     * CLIENT 合成，同时使 SmoothIslandHook 无法走原生 GradientDrawable 绘制路径。
+     */
+    private val isOpaqueGaussian: Boolean
+        get() = type == MaterialType.GAUSSIAN && ((blendColor ushr 24) and 0xFF) >= 255
+
+    private val isOpaqueBlackGaussian: Boolean
+        get() = isOpaqueGaussian && (blendColor and 0x00FFFFFF) == 0
+
+    fun toBlurConfig(): BlurConfig {
+        val wantsNativeBlur = type == MaterialType.GAUSSIAN ||
             type == MaterialType.HIGHLIGHT ||
-            type == MaterialType.LIQUID,
-        blur,
-        blendColor,
-    )
+            type == MaterialType.LIQUID
+        if (isOpaqueBlackGaussian) {
+            return BlurConfig(false, 0, blendColor)
+        }
+        return BlurConfig(
+            wantsNativeBlur,
+            if (isOpaqueGaussian) 0 else blur,
+            blendColor,
+        )
+    }
 
     /**
      * 柔光玻璃不可用（OS3 / 原生渲染失败）时的高斯兜底：底色 alpha

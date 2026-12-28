@@ -26,7 +26,7 @@ internal object BuiltInIosPresets {
     )
 
     private const val PURE_BLACK_MATERIAL_JSON =
-        """{"type":"gaussian","blur":100,"softSchema":3,"softLight":-1,"saturation":0,"brightness":0,"softDarker":0,"transparency":-0.57,"burn":0,"softRefraction":0,"softEdgeThickness":0.8,"softReflection":0,"directionalLightIntensity":1,"backgroundSaturation":0,"backgroundBrightness":0.04,"refraction":16,"edgeThickness":16,"reflectionStrength":42,"darker":14,"lightDirection":243,"dispersion":18,"blendColor":"#000000","blendOpacity":100,"highlight":true}"""
+        """{"type":"default","blur":0,"softSchema":3,"softLight":-1,"saturation":0,"brightness":0,"softDarker":0,"transparency":-0.57,"burn":0,"softRefraction":0,"softEdgeThickness":0.8,"softReflection":0,"directionalLightIntensity":1,"backgroundSaturation":0,"backgroundBrightness":0.04,"refraction":16,"edgeThickness":16,"reflectionStrength":42,"darker":14,"lightDirection":243,"dispersion":18,"blendColor":"#000000","blendOpacity":100,"highlight":true}"""
 
     private const val LIQUID_GLASS_MATERIAL_JSON =
         """{"type":"soft_glass","blur":24,"softSchema":3,"softLight":0,"saturation":0,"brightness":0,"softDarker":18,"transparency":-0.57,"burn":0,"softRefraction":0,"softEdgeThickness":0.8,"softShapeEdgeWidth":0,"softShapeEdgePower":0,"softReflectionLighten":0,"softReflection":0,"directionalLightIntensity":1,"backgroundSaturation":0,"backgroundBrightness":0.04,"refraction":16,"depthEffect":100,"edgeThickness":16,"reflectionStrength":42,"darker":14,"lightDirection":243,"dispersion":18,"blendColor":"#101014","blendOpacity":60,"highlight":true}"""
@@ -40,12 +40,12 @@ internal object BuiltInIosPresets {
         local = true,
         sections = baseIosSections(dynamicHighlightColor = true) + mapOf(
             "appearance_background" to jsonOf(
-                "pref_island_blur_small_enabled" to true,
-                "pref_island_blur_big_enabled" to true,
-                "pref_island_blur_expand_enabled" to true,
-                "pref_island_blur_small_radius" to 100,
-                "pref_island_blur_big_radius" to 100,
-                "pref_island_blur_expand_radius" to 100,
+                "pref_island_blur_small_enabled" to false,
+                "pref_island_blur_big_enabled" to false,
+                "pref_island_blur_expand_enabled" to false,
+                "pref_island_blur_small_radius" to 0,
+                "pref_island_blur_big_radius" to 0,
+                "pref_island_blur_expand_radius" to 0,
                 "pref_island_blur_small_color" to "#000000",
                 "pref_island_blur_big_color" to "#000000",
                 "pref_island_blur_expand_color" to "#000000",
@@ -65,9 +65,9 @@ internal object BuiltInIosPresets {
                 "pref_island_text_area_height" to 40,
             ),
             "appearance_outline" to jsonOf(
-                "pref_island_outline_mode" to "show",
+                "pref_island_outline_mode" to "system",
                 "pref_focus_outline_mode" to "hide",
-                "pref_island_outline_style" to "subtle_light",
+                "pref_island_outline_style" to "default",
                 "pref_island_outline_width_tenths" to 8,
                 "pref_island_outline_alpha" to 28,
                 "pref_outer_glow_single_color" to false,
