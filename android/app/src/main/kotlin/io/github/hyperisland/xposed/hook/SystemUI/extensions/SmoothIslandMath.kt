@@ -14,7 +14,19 @@ internal object SmoothIslandMath {
     const val MAX_SMOOTHING = 1.5f
     const val DEFAULT_SMOOTHING = 0.8f
     const val CAPSULE_RADIUS_TOLERANCE = 1.5f
+    const val OS4_MAX_CAPSULE_HEIGHT_DP = 72f
     private const val TRANSITION_MIN_RADIUS_RATIO = 0.35f
+
+    /**
+     * 澎湃 OS4 展开大卡片挂有原生 PassBlur 与阴影层：对其调用 `outline.setPath()` 并关闭
+     * `setSmoothCornerEnabled` 会让 HWUI 退化为矩形外接框裁切，在卡片四角露出白色直角方框。
+     * 展开态保留 OS4 原生硬件平滑圆角（RoundRect Outline）可同时维持平滑曲率与无白边阴影。
+     */
+    fun shouldPreserveOs4RoundRectOutline(
+        os4OfficialSmoothMode: Boolean,
+        isExpandedTarget: Boolean,
+        heightDp: Float,
+    ): Boolean = os4OfficialSmoothMode && (isExpandedTarget || heightDp > OS4_MAX_CAPSULE_HEIGHT_DP)
 
     data class EffectiveCorner(
         val radius: Float,

@@ -22,7 +22,7 @@ internal class TransitionBlurController(
 
     fun isEnabled(typeName: String): Boolean {
         val type = typeFromName(typeName) ?: return false
-        return configStore.materialFor(type).isCustom
+        return configStore.materialFor(type).isCustomFor(type)
     }
 
     fun isSoftGlass(typeName: String): Boolean {
@@ -36,7 +36,7 @@ internal class TransitionBlurController(
     ): Boolean {
         val type = typeFromName(typeName) ?: return false
         val material = configStore.materialFor(type)
-        if (!material.isCustom) {
+        if (!material.isCustomFor(type)) {
             release(view)
             return false
         }

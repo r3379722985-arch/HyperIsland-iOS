@@ -502,7 +502,7 @@ object IslandBlurHook : BaseHook() {
                     }
                     return@intercept result
                 }
-                if (type != null && materialForType(type).isCustom &&
+                if (type != null && materialForType(type).isCustomFor(type) &&
                     materialForType(type).type != MaterialType.SOFT
                 ) {
                     mainHandler.removeCallbacks(refreshRunnable)
@@ -537,7 +537,7 @@ object IslandBlurHook : BaseHook() {
                                 backgroundViewField,
                                 outerDrawableField,
                             )
-                            if (material.isCustom) {
+                            if (material.isCustomFor(type)) {
                                 refreshConcreteIslandViews(chain.thisObject, updateMethod, type)
                             }
                         }

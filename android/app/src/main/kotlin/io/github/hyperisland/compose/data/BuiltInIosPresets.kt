@@ -26,7 +26,10 @@ internal object BuiltInIosPresets {
     )
 
     private const val PURE_BLACK_MATERIAL_JSON =
-        """{"type":"default","blur":0,"softSchema":3,"softLight":-1,"saturation":0,"brightness":0,"softDarker":0,"transparency":-0.57,"burn":0,"softRefraction":0,"softEdgeThickness":0.8,"softReflection":0,"directionalLightIntensity":1,"backgroundSaturation":0,"backgroundBrightness":0.04,"refraction":16,"edgeThickness":16,"reflectionStrength":42,"darker":14,"lightDirection":243,"dispersion":18,"blendColor":"#000000","blendOpacity":100,"highlight":true}"""
+        """{"type":"default","blur":0,"softSchema":3,"softLight":-1,"saturation":0,"brightness":0,"softDarker":0,"transparency":-0.57,"burn":0,"softRefraction":0,"softEdgeThickness":0.8,"softReflection":0,"directionalLightIntensity":1,"backgroundSaturation":0,"backgroundBrightness":0.04,"refraction":16,"edgeThickness":16,"reflectionStrength":42,"darker":14,"lightDirection":243,"dispersion":18,"blendColor":"#000000","blendOpacity":100,"highlight":false}"""
+
+    private const val PURE_BLACK_EXPAND_MATERIAL_JSON =
+        """{"type":"gaussian","blur":0,"softSchema":3,"softLight":-1,"saturation":0,"brightness":0,"softDarker":0,"transparency":-0.57,"burn":0,"softRefraction":0,"softEdgeThickness":0.8,"softReflection":0,"directionalLightIntensity":1,"backgroundSaturation":0,"backgroundBrightness":0.04,"refraction":16,"edgeThickness":16,"reflectionStrength":42,"darker":14,"lightDirection":243,"dispersion":18,"blendColor":"#000000","blendOpacity":100,"highlight":false}"""
 
     private const val LIQUID_GLASS_MATERIAL_JSON =
         """{"type":"soft_glass","blur":24,"softSchema":3,"softLight":0,"saturation":0,"brightness":0,"softDarker":18,"transparency":-0.57,"burn":0,"softRefraction":0,"softEdgeThickness":0.8,"softShapeEdgeWidth":0,"softShapeEdgePower":0,"softReflectionLighten":0,"softReflection":0,"directionalLightIntensity":1,"backgroundSaturation":0,"backgroundBrightness":0.04,"refraction":16,"depthEffect":100,"edgeThickness":16,"reflectionStrength":42,"darker":14,"lightDirection":243,"dispersion":18,"blendColor":"#101014","blendOpacity":60,"highlight":true}"""
@@ -42,7 +45,7 @@ internal object BuiltInIosPresets {
             "appearance_background" to jsonOf(
                 "pref_island_blur_small_enabled" to false,
                 "pref_island_blur_big_enabled" to false,
-                "pref_island_blur_expand_enabled" to false,
+                "pref_island_blur_expand_enabled" to true,
                 "pref_island_blur_small_radius" to 0,
                 "pref_island_blur_big_radius" to 0,
                 "pref_island_blur_expand_radius" to 0,
@@ -59,7 +62,7 @@ internal object BuiltInIosPresets {
                 "pref_island_material_expand_follow_big" to false,
                 "pref_island_material_small_config" to PURE_BLACK_MATERIAL_JSON,
                 "pref_island_material_big_config" to PURE_BLACK_MATERIAL_JSON,
-                "pref_island_material_expand_config" to PURE_BLACK_MATERIAL_JSON,
+                "pref_island_material_expand_config" to PURE_BLACK_EXPAND_MATERIAL_JSON,
             ),
             "appearance_text" to jsonOf(
                 "pref_island_text_area_height" to 40,

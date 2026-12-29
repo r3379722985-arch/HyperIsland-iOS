@@ -19,6 +19,8 @@ import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.toPath
 import io.github.hyperisland.xposed.ConfigManager
 import io.github.hyperisland.xposed.hook.BaseHook
+import io.github.hyperisland.xposed.hook.SystemUI.BackGround.Blur.lifecycle.IslandStateResolver
+import io.github.hyperisland.xposed.hook.SystemUI.BackGround.Blur.model.IslandType
 import io.github.hyperisland.xposed.hook.SystemUI.corner.CornerOutlineOverrides
 import io.github.hyperisland.xposed.logWarn
 import io.github.hyperisland.xposed.utils.HookUtils
@@ -47,6 +49,8 @@ object SmoothIslandHook : BaseHook() {
 
     private const val BACKGROUND_VIEW_CLASS =
         "miui.systemui.dynamicisland.DynamicIslandBackgroundView"
+    private const val CONTENT_VIEW_CLASS =
+        "miui.systemui.dynamicisland.window.content.DynamicIslandBaseContentView"
 
     private val targetProviderClasses = listOf(
         // HyperOS 3 SystemUI / media island.
@@ -91,6 +95,8 @@ object SmoothIslandHook : BaseHook() {
     @Volatile private var getActualHeightMethod: java.lang.reflect.Method? = null
     @Volatile private var drawableStrokePaintField: java.lang.reflect.Field? = null
     @Volatile private var setViewSmoothCornerEnabledMethod: java.lang.reflect.Method? = null
+    @Volatile private var contentBaseClass: Class<*>? = null
+    @Volatile private var contentStateField: java.lang.reflect.Field? = null
 
     override fun getTag() = TAG
 
@@ -166,6 +172,11 @@ object SmoothIslandHook : BaseHook() {
         try {
             val backgroundViewClass = Class.forName(BACKGROUND_VIEW_CLASS, false, classLoader)
             os4OfficialSmoothMode = detectOs4OfficialSmooth(classLoader)
+            runCatching {
+                val baseClass = Class.forName(CONTENT_VIEW_CLASS, false, classLoader)
+                contentBaseClass = baseClass
+                contentStateField = baseClass.getDeclaredField("state").apply { isAccessible = true }
+            }
             getDrawableMethod = backgroundViewClass.getMethod("getDrawable")
             getStokeWidthMethod = backgroundViewClass.getMethod("getStokeWidth")
             getActualLeftMethod = backgroundViewClass.getMethod("getActualLeft")
@@ -198,6 +209,16 @@ object SmoothIslandHook : BaseHook() {
                 }
             }
             val height = bounds.height()
+            val density = target?.resources?.displayMetrics?.density?.takeIf { it > 0f } ?: 3f
+            if (SmoothIslandMath.shouldPreserveOs4RoundRectOutline(
+                    os4OfficialSmoothMode = os4OfficialSmoothMode,
+                    isExpandedTarget = isExpandedOutlineTarget(target),
+                    heightDp = height / density,
+                )
+            ) {
+                restoreOfficialSmoothCorner(target)
+                return false
+            }
             if (height > 10 && outline.radius >= MIN_SMOOTH_RADIUS) {
                 val effective = SmoothIslandMath.computeEffectiveCorner(
                     bounds.width().toFloat(),
@@ -235,6 +256,32 @@ object SmoothIslandHook : BaseHook() {
         override fun getOutline(view: View, outline: Outline) {
             delegate.getOutline(view, outline)
             if (enabled) overrideOutlineIfCapsule(view, outline)
+        }
+    }
+
+    private fun isExpandedOutlineTarget(target: View?): Boolean {
+        if (target == null) return false
+        if (IslandStateResolver.forView(target) == IslandType.EXPAND) return true
+        val baseClass = contentBaseClass ?: return false
+        val stateField = contentStateField ?: return false
+        var current: View? = target
+        repeat(4) {
+            val view = current ?: return false
+            if (baseClass.isInstance(view)) {
+                val state = runCatching { stateField.get(view) }.getOrNull()
+                return IslandStateResolver.fromState(state) == IslandType.EXPAND
+            }
+            current = view.parent as? View
+        }
+        return false
+    }
+
+    private fun restoreOfficialSmoothCorner(view: View?) {
+        if (view == null) return
+        if (!os4OfficialSmoothDisabledViews.remove(view)) return
+        try {
+            setViewSmoothCornerEnabledMethod?.invoke(view, true)
+        } catch (_: Throwable) {
         }
     }
 

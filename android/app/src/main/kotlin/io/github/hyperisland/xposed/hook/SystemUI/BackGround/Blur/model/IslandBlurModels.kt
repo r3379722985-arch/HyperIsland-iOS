@@ -46,12 +46,18 @@ internal data class MaterialConfig(
     val highlight: Boolean,
     val depthEffect: Int = 100,
 ) {
-    val isCustom get() = type != MaterialType.DEFAULT && !isOpaqueBlackGaussian
+    fun isCustomFor(islandType: IslandType): Boolean =
+        type != MaterialType.DEFAULT && !(isOpaqueBlackGaussian && islandType != IslandType.EXPAND)
+
+    val isCustom get() = isCustomFor(IslandType.BIG)
 
     /**
-     * 100% 不透明纯黑高斯（#FF000000）完全遮挡底层模糊，却会向 SurfaceFlinger 持续
-     * 提交活跃 blurRegion，迫使整屏应用退出低功耗 DEVICE 硬件叠加并降级为 120Hz GPU
-     * CLIENT 合成，同时使 SmoothIslandHook 无法走原生 GradientDrawable 绘制路径。
+     * 100% 不透明纯黑高斯（#FF000000）：
+     * - 在 SMALL / BIG 胶囊态下，澎湃 OS3/4 原生就是纯黑不透明底，继续走高斯会向
+     *   SurfaceFlinger 提交不可见 blurRegion 并迫使整屏退出 DEVICE 硬件叠加，故直接回退原生。
+     * - 在 EXPAND 展开态下，澎湃 OS4 原生默认是半透明 Bionics 柔光玻璃（EXPANDED_GLASS_TOKEN），
+     *   高亮度或浅色背景上会明显发灰变透明；因此保留 isActive=true + radius=0 + #FF000000，
+     *   既能清掉系统柔光玻璃保持绝对纯黑，又不提交活跃 blurRegions（仍维持 100% DEVICE 合成）。
      */
     private val isOpaqueGaussian: Boolean
         get() = type == MaterialType.GAUSSIAN && ((blendColor ushr 24) and 0xFF) >= 255
@@ -59,11 +65,11 @@ internal data class MaterialConfig(
     private val isOpaqueBlackGaussian: Boolean
         get() = isOpaqueGaussian && (blendColor and 0x00FFFFFF) == 0
 
-    fun toBlurConfig(): BlurConfig {
+    fun toBlurConfig(islandType: IslandType = IslandType.BIG): BlurConfig {
         val wantsNativeBlur = type == MaterialType.GAUSSIAN ||
             type == MaterialType.HIGHLIGHT ||
             type == MaterialType.LIQUID
-        if (isOpaqueBlackGaussian) {
+        if (isOpaqueBlackGaussian && islandType != IslandType.EXPAND) {
             return BlurConfig(false, 0, blendColor)
         }
         return BlurConfig(
@@ -105,7 +111,9 @@ internal data class MaterialConfigs(
     val big: MaterialConfig,
     val expand: MaterialConfig,
 ) {
-    val anyCustom get() = small.isCustom || big.isCustom || expand.isCustom
+    val anyCustom get() = small.isCustomFor(IslandType.SMALL) ||
+        big.isCustomFor(IslandType.BIG) ||
+        expand.isCustomFor(IslandType.EXPAND)
     val anySoftGlass = small.type == MaterialType.SOFT ||
         big.type == MaterialType.SOFT || expand.type == MaterialType.SOFT
 

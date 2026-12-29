@@ -104,9 +104,9 @@ internal class IslandMaterialConfigStore {
             }
             materialConfigs = MaterialConfigs(small, big, expand)
             blurConfigs = BlurConfigs(
-                small.toBlurConfig(),
-                big.toBlurConfig(),
-                expand.toBlurConfig(),
+                small.toBlurConfig(IslandType.SMALL),
+                big.toBlurConfig(IslandType.BIG),
+                expand.toBlurConfig(IslandType.EXPAND),
             )
             anyBlurEnabled = IslandType.entries.any { blurConfigs.forType(it).isActive }
             anyMaterialEnabled = materialConfigs.anyCustom

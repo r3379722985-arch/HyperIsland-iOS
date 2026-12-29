@@ -1,6 +1,7 @@
 package io.github.hyperisland.xposed.hook.SystemUI.BackGround.Blur.model
 
 import io.github.hyperisland.xposed.hook.SystemUI.SoftGlass.SoftGlassConfig
+import io.github.hyperisland.xposed.hook.SystemUI.extensions.SmoothIslandMath
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -59,9 +60,55 @@ class IslandBlurModelsTest {
             blendColor = 0xFF000000.toInt(),
         )
         assertFalse(cfg.isCustom)
-        val blur = cfg.toBlurConfig()
-        assertFalse(blur.isActive)
-        assertEquals(0, blur.radius)
+        assertFalse(cfg.isCustomFor(IslandType.SMALL))
+        assertFalse(cfg.isCustomFor(IslandType.BIG))
+        val bigBlur = cfg.toBlurConfig(IslandType.BIG)
+        assertFalse(bigBlur.isActive)
+        assertEquals(0, bigBlur.radius)
+    }
+
+    @Test fun opaqueBlackGaussianKeepsZeroBlurOverrideForExpandOnOs4() {
+        val cfg = testMaterial(
+            type = MaterialType.GAUSSIAN,
+            blur = 100,
+            blendColor = 0xFF000000.toInt(),
+        )
+        assertTrue(cfg.isCustomFor(IslandType.EXPAND))
+        val expandBlur = cfg.toBlurConfig(IslandType.EXPAND)
+        assertTrue(expandBlur.isActive)
+        assertEquals(0, expandBlur.radius)
+        assertEquals(0xFF000000.toInt(), expandBlur.blendColor)
+    }
+
+    @Test fun smoothIslandPreservesOs4RoundRectForExpandedCardsOnly() {
+        assertTrue(
+            SmoothIslandMath.shouldPreserveOs4RoundRectOutline(
+                os4OfficialSmoothMode = true,
+                isExpandedTarget = true,
+                heightDp = 37f,
+            ),
+        )
+        assertTrue(
+            SmoothIslandMath.shouldPreserveOs4RoundRectOutline(
+                os4OfficialSmoothMode = true,
+                isExpandedTarget = false,
+                heightDp = 90f,
+            ),
+        )
+        assertFalse(
+            SmoothIslandMath.shouldPreserveOs4RoundRectOutline(
+                os4OfficialSmoothMode = true,
+                isExpandedTarget = false,
+                heightDp = 37f,
+            ),
+        )
+        assertFalse(
+            SmoothIslandMath.shouldPreserveOs4RoundRectOutline(
+                os4OfficialSmoothMode = false,
+                isExpandedTarget = true,
+                heightDp = 90f,
+            ),
+        )
     }
 
     @Test fun opaqueColoredGaussianKeepsFillColorWithZeroBlurRadius() {
